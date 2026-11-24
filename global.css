@@ -1,0 +1,34 @@
+/* 
+  1. Đây là code để import bộ font hiện đại Google Fonts Plus Jakarta Sans & Inter
+  2. Cách code hoạt động: Tải font trực tiếp từ Google Fonts CDN với các trọng số 400, 500, 600, 700 
+     giúp giao diện web luôn sắc nét, sang trọng và thanh thoát.
+*/
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
+
+* {
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 transparent;
+}
+
+/* 
+  1. Đây là code định nghĩa kiểu dáng thanh cuộn siêu mỏng (Slim Custom Scrollbar)
+  2. Cách code hoạt động: Đặt độ dày thanh cuộn 5px, bo tròn 999px và màu xám sẫm (#334155) để giao diện bảng dữ liệu và Hoạt động gần đây luôn thanh thoát, không bị thanh cuộn xám dày cộm làm vỡ bố cục
+*/
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}

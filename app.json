@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "ccq2411d-app",
-    "slug": "ccq2411d-app",
+    "name": "Gays Station - Hệ thống Phòng tập",
+    "slug": "gays-station",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./img/Logo_Transparent.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -18,7 +18,14 @@
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "name": "Gays Station Fitness",
+      "shortName": "Gays Station",
+      "favicon": "./img/Logo_Transparent.png",
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar"
+    ]
   }
 }

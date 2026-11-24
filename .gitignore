@@ -6,7 +6,10 @@ node_modules/
 # Expo
 .expo/
 dist/
+dist_*/
 web-build/
+temp_build/
+scratch/
 expo-env.d.ts
 
 # Native

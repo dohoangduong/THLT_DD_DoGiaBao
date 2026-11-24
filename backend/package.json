@@ -1,0 +1,27 @@
+{
+  "name": "gays-station-backend",
+  "version": "1.0.0",
+  "description": "Web Admin CMS & RESTful JSON API ket noi MySQL XAMPP cho He thong Gays Station",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "build:member": "node scripts/sync_member_web.js",
+    "seed": "node database/seed_mysql.js",
+    "verify": "node database/seed_mysql.js --verify-only"
+  },
+  "keywords": [
+    "nodejs",
+    "express",
+    "mysql",
+    "gays-station"
+  ],
+  "author": "Gays Station Team",
+  "license": "ISC",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "highcharts": "^13.1.1",
+    "mysql2": "^3.24.6"
+  }
+}
