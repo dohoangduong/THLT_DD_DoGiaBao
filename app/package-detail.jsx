@@ -1,5 +1,6 @@
 import React from "react";
 import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, SafeAreaView, StatusBar, Platform } from "react-native";
+import ScalePressable from "../components/ScalePressable";
 import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { Ionicons } from "@expo/vector-icons";
 import { useApp } from "../context/AppContext";
@@ -41,17 +42,41 @@ export default function PackageDetailScreen() {
   const {
     isDarkMode,
     colors,
-    t
+    t,
+    mockDb,
+    selectedBranch
   } = useApp();
   const params = useLocalSearchParams();
 
-  // 1. Đây là code để giải mã và gán giá trị mặc định cho thông tin gói tập nhận từ tham số điều hướng
-  // 2. Cách code hoạt động: useLocalSearchParams trích xuất các tham số id, name, price, type, duration; nếu không có thì gán giá trị mặc định gói 1 tháng 320.000
-  const packageId = params.id || 'month_1';
-  const packageName = params.name || 'GÓI 1 THÁNG';
-  const packagePrice = params.price || '320.000';
-  const packageType = params.type || 'HOI_VIEN';
-  const packageDuration = params.duration || (packageType === 'HOI_VIEN' ? '1 tháng' : '3 buổi');
+  // Đây là code để tra cứu thông tin gói tập thời gian thực từ MySQL (mockDb.packages) khớp với tham số định tuyến
+  // Cách code hoạt động: Ánh xạ cả mã ID chuẩn (pkg-1..pkg-7), mã bí danh (month_1, month_3_plus_1, pt_3, pt_12) và tên gói để luôn hiển thị đơn giá và thời hạn mới nhất từ MySQL
+  const packageIdParam = params.id || 'month_1';
+  const aliasToId = {
+    month_1: 'pkg-1',
+    month_3_plus_1: 'pkg-2',
+    month_6: 'pkg-3',
+    month_12: 'pkg-4',
+    pt_3: 'pkg-5',
+    pt_3_sessions: 'pkg-5',
+    pt_12: 'pkg-6',
+    pt_12_sessions: 'pkg-6',
+    pt_24: 'pkg-7'
+  };
+  const livePackage = React.useMemo(() => {
+    const pkgs = Array.isArray(mockDb?.packages) ? mockDb.packages : [];
+    const targetId = aliasToId[packageIdParam] || packageIdParam;
+    const paramNameNorm = String(params.name || '').trim().toLowerCase();
+    return pkgs.find(p => p.id === targetId || p.code === packageIdParam || (paramNameNorm && p.name && p.name.trim().toLowerCase() === paramNameNorm)) || null;
+  }, [mockDb?.packages, packageIdParam, params.name]);
+
+  const packageId = livePackage?.id || packageIdParam;
+  const packageName = livePackage ? livePackage.name.toUpperCase() : (params.name || 'GÓI 1 THÁNG');
+  const packagePrice = livePackage ? Number(livePackage.price || 0).toLocaleString('vi-VN') : (params.price || '320.000');
+  const packageType = livePackage ? (livePackage.type === 'service' ? 'DICH_VU' : 'HOI_VIEN') : (params.type || 'HOI_VIEN');
+  const packageDuration = livePackage?.durationText || params.duration || (packageType === 'HOI_VIEN' ? '1 tháng' : '3 buổi');
+  const packageTimeSlot = livePackage?.timeSlot || '00:00 - 23:59';
+  const packageBranchDesc = livePackage?.trainingBranchDesc || t('trainingBranchDesc');
+  const activeBranchDisplay = selectedBranch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12';
   const [fontsLoaded] = useFonts({
     PlusJakartaSans_400Regular: PlusJakartaSans_400Regular,
     PlusJakartaSans_500Medium: PlusJakartaSans_500Medium,
@@ -92,7 +117,7 @@ export default function PackageDetailScreen() {
               marginRight: 8
             }} /><Text style={[styles.branchNameText, {
               color: isDarkMode ? '#E2E8F0' : '#0F172A'
-            }]} numberOfLines={2}>Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12</Text><Ionicons name="chevron-forward" size={18} color={isDarkMode ? '#94A3B8' : '#94A3B8'} style={{
+            }]} numberOfLines={2}>{activeBranchDisplay}</Text><Ionicons name="chevron-forward" size={18} color={isDarkMode ? '#94A3B8' : '#94A3B8'} style={{
               marginLeft: 6
             }} /></View></View><View style={[styles.cardContainer, {
           backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
@@ -115,7 +140,7 @@ export default function PackageDetailScreen() {
                 color: isDarkMode ? '#94A3B8' : '#475569'
               }]}>{t('timeSlotLabel')}</Text></View><Text style={[styles.infoRowValueText, {
               color: isDarkMode ? '#F8FAFC' : '#0F172A'
-            }]}>00:00 - 23:59</Text></View><View style={styles.infoRowItem}><View style={styles.infoRowLabelGroup}><Ionicons name="card-outline" size={18} color="#0088FF" style={{
+            }]}>{packageTimeSlot}</Text></View><View style={styles.infoRowItem}><View style={styles.infoRowLabelGroup}><Ionicons name="card-outline" size={18} color="#0088FF" style={{
                 marginRight: 8
               }} /><Text style={[styles.infoRowLabelText, {
                 color: isDarkMode ? '#94A3B8' : '#475569'
@@ -132,14 +157,14 @@ export default function PackageDetailScreen() {
             backgroundColor: isDarkMode ? '#334155' : '#F1F5F9'
           }]} /><Text style={[styles.trainingBranchDescText, {
             color: isDarkMode ? '#CBD5E1' : '#334155'
-          }]}>{t('trainingBranchDesc')}</Text></View><View style={{
+          }]}>{packageBranchDesc}</Text></View><View style={{
           height: 110
         }} /></ScrollView><View style={[styles.floatingBottomCard, {
         backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
         borderColor: isDarkMode ? '#334155' : 'rgba(0, 0, 0, 0.05)'
       }]}><View style={styles.bottomPriceCol}><Text style={[styles.bottomPriceLabel, {
             color: isDarkMode ? '#94A3B8' : '#0F172A'
-          }]}>{t('totalAmount')}</Text><Text style={styles.bottomPriceValue}>{packagePrice}</Text></View><TouchableOpacity style={styles.floatingActionBtn} activeOpacity={0.8} onPress={() => router.push({
+          }]}>{t('totalAmount')}</Text><Text style={styles.bottomPriceValue}>{packagePrice}</Text></View><ScalePressable style={styles.floatingActionBtn} activeScale={0.97} onPress={() => router.push({
           pathname: '/order-confirmation',
           params: {
             id: packageId,
@@ -148,7 +173,7 @@ export default function PackageDetailScreen() {
             type: packageType,
             duration: packageDuration
           }
-        })}><Text style={styles.floatingActionBtnText}>{t('buyNow')}</Text></TouchableOpacity></View></ScreenTransitionWrapper></SafeAreaView>;
+        })}><Text style={styles.floatingActionBtnText}>{t('buyNow')}</Text></ScalePressable></View></ScreenTransitionWrapper></SafeAreaView>;
 }
 
 // ==========================================

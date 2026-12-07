@@ -86,7 +86,8 @@ export default function VouchersScreen() {
     currentLang,
     colors,
     t,
-    setSelectedVoucher
+    setSelectedVoucher,
+    globalVouchers
   } = useApp();
 
   // 1. Đây là code để nạp phông chữ Plus Jakarta Sans bất đồng bộ
@@ -98,9 +99,9 @@ export default function VouchersScreen() {
     PlusJakartaSans_700Bold: PlusJakartaSans_700Bold
   });
 
-  // 1. Đây là code để quản lý danh sách phiếu giảm giá trong State
-  // 2. Cách code hoạt động: Khởi tạo với 3 voucher thực tế INITIAL_VOUCHERS; nếu danh sách rỗng sẽ tự động chuyển sang hiển thị Trạng thái trống (Empty State)
-  const [vouchersList, setVouchersList] = useState(INITIAL_VOUCHERS);
+  // Đây là code để hiển thị danh sách mã giảm giá đồng bộ từ MySQL qua AppContext
+  // Cách code hoạt động: Lấy mảng globalVouchers (đã chuẩn hóa từ bảng vouchers MySQL) hoặc rỗng để tự động hiển thị Empty State khi hết voucher
+  const vouchersList = Array.isArray(globalVouchers) ? globalVouchers : INITIAL_VOUCHERS;
 
   // 1. Đây là code để hiển thị Toast thông báo nội bộ bên trong khung app (thay thế hoàn toàn window.alert)
   // 2. Cách code hoạt động: Hiển thị thanh thông báo xanh lá bên trong màn hình khi lưu voucher thành công

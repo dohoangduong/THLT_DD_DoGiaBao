@@ -16,8 +16,10 @@
 // =========================================================================
 
 import React, { useEffect } from 'react';
-import { View, StyleSheet, Platform } from 'react-native';
+import { View, StyleSheet, Platform, Text, TouchableOpacity } from 'react-native';
 import { Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaProvider, initialWindowMetrics } from 'react-native-safe-area-context';
 
 // Đây là code để nạp file stylesheet toàn cục global.css
 // Cách code hoạt động: Tích hợp Google Fonts, phông chữ Plus Jakarta Sans và thanh cuộn siêu mỏng chuẩn Enterprise
@@ -34,7 +36,7 @@ import { AppProvider, useApp } from '../context/AppContext';
 // - Cấu hình 5 tab chính (home, contract, workout, notifications, account) với animation: 'fade' và animationDuration: 180ms;
 // - Cấu hình tất cả các màn hình chức năng con với animation: 'slide_from_right', animationDuration: 260ms và gestureEnabled: true chuẩn iOS.
 function NavigationStack() {
-  const { isDarkMode } = useApp();
+  const { isDarkMode, apiSyncError, dismissApiSyncError } = useApp();
 
   const themeBgColor = isDarkMode ? '#121212' : '#F5F6F8';
 
@@ -68,6 +70,17 @@ function NavigationStack() {
 
   return (
     <View style={[styles.rootContainer, { backgroundColor: themeBgColor }]}>
+      {apiSyncError ? (
+        <View style={styles.apiErrorBanner} pointerEvents="box-none">
+          <View style={styles.apiErrorCard}>
+            <Ionicons name="alert-circle" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+            <Text style={styles.apiErrorText} numberOfLines={3}>{apiSyncError}</Text>
+            <TouchableOpacity onPress={dismissApiSyncError} style={{ marginLeft: 8, padding: 2 }} activeOpacity={0.7}>
+              <Ionicons name="close" size={16} color="#FFFFFF" />
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : null}
       <Stack
         screenOptions={{
           headerShown: false,
@@ -84,7 +97,7 @@ function NavigationStack() {
           name="home"
           options={{
             animation: 'fade',
-            animationDuration: 180,
+            animationDuration: 190,
             contentStyle: { backgroundColor: themeBgColor },
           }}
         />
@@ -92,7 +105,7 @@ function NavigationStack() {
           name="contract"
           options={{
             animation: 'fade',
-            animationDuration: 180,
+            animationDuration: 190,
             contentStyle: { backgroundColor: themeBgColor },
           }}
         />
@@ -100,7 +113,7 @@ function NavigationStack() {
           name="workout"
           options={{
             animation: 'fade',
-            animationDuration: 180,
+            animationDuration: 190,
             contentStyle: { backgroundColor: themeBgColor },
           }}
         />
@@ -108,7 +121,7 @@ function NavigationStack() {
           name="notifications"
           options={{
             animation: 'fade',
-            animationDuration: 180,
+            animationDuration: 190,
             contentStyle: { backgroundColor: themeBgColor },
           }}
         />
@@ -116,19 +129,19 @@ function NavigationStack() {
           name="account"
           options={{
             animation: 'fade',
-            animationDuration: 180,
+            animationDuration: 190,
             contentStyle: { backgroundColor: themeBgColor },
           }}
         />
 
         {/* ======================================================== */}
-        {/* NHÓM 2: CÁC MÀN HÌNH CON (HIỆU ỨNG SLIDE_FROM_RIGHT 260MS) */}
+        {/* NHÓM 2: CÁC MÀN HÌNH CON (HIỆU ỨNG SLIDE_FROM_RIGHT 220MS) */}
         {/* ======================================================== */}
         <Stack.Screen
           name="booking"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -137,7 +150,7 @@ function NavigationStack() {
           name="contract-detail"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -146,7 +159,7 @@ function NavigationStack() {
           name="search"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -155,7 +168,7 @@ function NavigationStack() {
           name="renewal-history"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -164,7 +177,7 @@ function NavigationStack() {
           name="community-classes"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -173,7 +186,7 @@ function NavigationStack() {
           name="joined-classes"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -182,7 +195,7 @@ function NavigationStack() {
           name="checkin-history"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -191,7 +204,7 @@ function NavigationStack() {
           name="service-history"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -200,7 +213,7 @@ function NavigationStack() {
           name="vouchers"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -209,7 +222,7 @@ function NavigationStack() {
           name="account-detail"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -218,7 +231,7 @@ function NavigationStack() {
           name="update-profile"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -227,7 +240,7 @@ function NavigationStack() {
           name="change-password"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -236,7 +249,7 @@ function NavigationStack() {
           name="package-detail"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -245,7 +258,7 @@ function NavigationStack() {
           name="order-confirmation"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -254,7 +267,7 @@ function NavigationStack() {
           name="debt-detail"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -267,7 +280,7 @@ function NavigationStack() {
           name="login"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -276,7 +289,7 @@ function NavigationStack() {
           name="register"
           options={{
             animation: 'slide_from_right',
-            animationDuration: 260,
+            animationDuration: 220,
             gestureEnabled: true,
             contentStyle: { backgroundColor: themeBgColor },
           }}
@@ -285,7 +298,7 @@ function NavigationStack() {
           name="index"
           options={{
             animation: 'fade',
-            animationDuration: 180,
+            animationDuration: 190,
             contentStyle: { backgroundColor: themeBgColor },
           }}
         />
@@ -295,22 +308,58 @@ function NavigationStack() {
 }
 
 // Đây là code bố cục gốc (Root Layout) hiển thị toàn màn hình tự nhiên cho ứng dụng
-// Cách code hoạt động: Bọc ứng dụng trong AppProvider và truyền xuống NavigationStack
+// Cách code hoạt động: Bọc ứng dụng trong SafeAreaProvider và AppProvider, đồng bộ vùng an toàn trên mọi thiết bị iOS/Android/Web
 export default function RootLayout() {
   return (
-    <AppProvider>
-      <NavigationStack />
-    </AppProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <AppProvider>
+        <NavigationStack />
+      </AppProvider>
+    </SafeAreaProvider>
   );
 }
 
 // Đây là code định nghĩa bảng kiểu dáng StyleSheet cho RootLayout
-// Cách code hoạt động: Thiết lập vùng chứa gốc chiếm trọn 100% không gian hiển thị của thiết bị hoặc tiện ích giả lập
+// Cách code hoạt động: Thiết lập vùng chứa gốc chiếm trọn 100% không gian hiển thị kèm minHeight: 0 giúp ScrollView bên trong cuộn đúng kích thước trên Web
 const styles = StyleSheet.create({
   rootContainer: {
     flex: 1,
+    minHeight: 0,
     width: '100%',
     height: '100%',
     overflow: 'hidden',
+  },
+  apiErrorBanner: {
+    position: 'absolute',
+    top: 52,
+    left: 16,
+    right: 16,
+    zIndex: 9999,
+    alignItems: 'center',
+  },
+  apiErrorCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#DC2626',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    maxWidth: 460,
+    width: '100%',
+    ...Platform.select({
+      web: {
+        boxShadow: '0 8px 24px rgba(220, 38, 38, 0.28)',
+      },
+      default: {
+        elevation: 6,
+      },
+    }),
+  },
+  apiErrorText: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 12.5,
+    fontWeight: '600',
+    lineHeight: 17,
   },
 });

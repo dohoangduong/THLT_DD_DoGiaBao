@@ -206,7 +206,11 @@ export default function CommunityClassesScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    userProfile,
+    enrollCommunityClass,
+    selectedBranch: globalSelectedBranch
   } = useApp();
 
   // 1. Đây là code để tải các phông chữ Plus Jakarta Sans
@@ -218,8 +222,8 @@ export default function CommunityClassesScreen() {
   });
 
   // 1. Đây là code để quản lý chi nhánh đang được chọn
-  // 2. Cách code hoạt động: Mặc định chọn chi nhánh số 8 ('Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12')
-  const [selectedBranch, setSelectedBranch] = useState('Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
+  // 2. Cách code hoạt động: Khởi tạo đồng bộ với chi nhánh toàn cục trong AppContext
+  const [selectedBranch, setSelectedBranch] = useState(globalSelectedBranch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
 
   // 1. Đây là code để quản lý trạng thái ẩn/hiện của Bottom Sheet Chi nhánh
   // 2. Cách code hoạt động: Khi người dùng bấm vào tên chi nhánh ở thẻ Hợp đồng, showBranchModal chuyển thành true để mở Modal cuộn lên từ đáy màn hình
@@ -241,9 +245,22 @@ export default function CommunityClassesScreen() {
   // 2. Cách code hoạt động: Bật vòng xoay loading ActivityIndicator xanh dương trong 300ms mỗi khi người dùng bấm nút < hoặc > rồi mới hiển thị tuần mới
   const [isWeekLoading, setIsWeekLoading] = useState(false);
 
-  // 1. Đây là code quản lý danh sách lớp đã đăng ký (đồng bộ với localStorage)
-  // 2. Cách code hoạt động: Khởi tạo từ localStorage nếu có, nếu chưa thì nạp INITIAL_DEFAULT_JOINED
-  const [joinedClasses, setJoinedClasses] = useState([]);
+  // Đây là code dẫn xuất trực tiếp danh sách lớp đã đăng ký từ cơ sở dữ liệu MySQL
+  // Cách code hoạt động: Đọc mockDb.classes để kiểm tra hội viên hiện tại đang ghi danh vào những lớp nào
+  const activeMemberId = userProfile?.id || 'm1';
+  const joinedClasses = useMemo(() => {
+    const dbClasses = Array.isArray(mockDb?.classes) ? mockDb.classes : [];
+    if (dbClasses.length > 0) {
+      return dbClasses.filter(c => Array.isArray(c.enrolledMembers) && c.enrolledMembers.includes(activeMemberId)).map(c => ({
+        id: c.id,
+        classId: c.id,
+        name: c.name || c.nameVi || '',
+        nameEn: c.nameEn || c.name || '',
+        status: 'registered'
+      }));
+    }
+    return INITIAL_DEFAULT_JOINED;
+  }, [mockDb, activeMemberId]);
 
   // 1. Đây là code để hiển thị Banner/Toast thông báo nội bộ trong màn hình (thay thế hoàn toàn window.alert)
   // 2. Cách code hoạt động: Hiển thị thanh thông báo nổi bên trong khung app, tự động biến mất sau 3.5 giây
@@ -265,38 +282,6 @@ export default function CommunityClassesScreen() {
       }));
     }, 3500);
   }, []);
-
-  // 1. Đây là code để đồng bộ danh sách lớp đã đăng ký từ localStorage khi mở màn hình hoặc có sự kiện storage thay đổi
-  // 2. Cách code hoạt động: Đọc key 'gs_gym_joined_classes', parse JSON và cập nhật state joinedClasses
-  const syncJoinedClassesFromStorage = useCallback(() => {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const raw = window.localStorage.getItem(STORAGE_JOINED_CLASSES);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            setJoinedClasses(parsed);
-            return;
-          }
-        }
-        window.localStorage.setItem(STORAGE_JOINED_CLASSES, JSON.stringify(INITIAL_DEFAULT_JOINED));
-        setJoinedClasses(INITIAL_DEFAULT_JOINED);
-      } else {
-        setJoinedClasses(INITIAL_DEFAULT_JOINED);
-      }
-    } catch {
-      setJoinedClasses(INITIAL_DEFAULT_JOINED);
-    }
-  }, []);
-  useEffect(() => {
-    syncJoinedClassesFromStorage();
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', syncJoinedClassesFromStorage);
-      return () => {
-        window.removeEventListener('storage', syncJoinedClassesFromStorage);
-      };
-    }
-  }, [syncJoinedClassesFromStorage]);
 
   // 1. Đây là code để tính toán danh sách 7 ngày trong tuần và dải hiển thị ngày tháng
   // 2. Cách code hoạt động: Lấy mốc Thứ 2 ngày 19/10/2026, cộng thêm weekOffset * 7 ngày; sau đó lặp qua 7 ngày (Thứ 2 -> Chủ Nhật), ghép thứ ngày theo ngôn ngữ VI/EN
@@ -332,63 +317,100 @@ export default function CommunityClassesScreen() {
     };
   }, [weekOffset, currentLang]);
 
-  // 1. Đây là code để xử lý đăng ký lớp cộng đồng và hiển thị thông báo lỗi nội bộ khi lớp đã đầy
-  // 2. Cách code hoạt động: Khi bấm lớp đã đầy sĩ số 20/20, hiển thị Error Message màu đỏ ngay trên màn hình app; nếu hợp lệ thì tăng sĩ số +1, chuyển nút sang Đã đăng ký và đồng bộ vào localStorage
-  const handleEnrollClass = (classItem, dayItem) => {
-    // Kiểm tra lớp đã đầy sĩ số (20/20) - hiển thị Error Message màu đỏ ngay trong khung app
-    if (classItem.isFull || classItem.baseSlots >= classItem.maxSlots) {
+  // Đây là code để xử lý đăng ký lớp cộng đồng đồng bộ thời gian thực với Backend MySQL
+  // Cách code hoạt động: Kiểm tra sĩ số đầy hoặc đã đăng ký, gọi enrollCommunityClass cập nhật vào MySQL và hiện thông báo kết quả
+  const handleEnrollClass = async (classItem, dayItem) => {
+    if (classItem.isFull || (classItem.currentSlots ?? classItem.baseSlots) >= classItem.maxSlots) {
       const errorMsg = currentLang === 'en' ? 'The class is fully booked (20/20), cannot register more!' : 'Lớp học đã đủ số lượng học viên (20/20), không thể đăng ký thêm!';
       showToast(errorMsg, 'error');
       return;
     }
 
-    // Kiểm tra nếu lớp đã đăng ký rồi thì không làm gì thêm
-    const isAlreadyEnrolled = joinedClasses.some(jc => jc.classId === classItem.id || jc.name === classItem.nameVi);
+    const isAlreadyEnrolled = classItem.isEnrolled || joinedClasses.some(jc => jc.classId === classItem.id || jc.name === classItem.nameVi);
     if (isAlreadyEnrolled) {
       return;
     }
 
-    // Tạo bản ghi lớp mới đã tham gia
-    const newRecord = {
-      id: `jc-${Date.now()}`,
-      classId: classItem.id,
-      name: classItem.nameVi,
-      nameEn: classItem.nameEn,
-      dateText: dayItem ? dayItem.fullDateStr : `${classItem.dayKey}/2026`,
-      timeText: classItem.timeText,
-      instructor: classItem.instructor,
-      room: classItem.room,
-      branch: selectedBranch,
-      status: 'registered'
-    };
-    const updated = [newRecord, ...joinedClasses];
-    setJoinedClasses(updated);
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(STORAGE_JOINED_CLASSES, JSON.stringify(updated));
-      }
-    } catch {}
+    const res = await enrollCommunityClass(classItem.id);
+    if (!res || !res.success) {
+      showToast(res?.message || (currentLang === 'en' ? 'Unable to enroll in this class!' : 'Không thể đăng ký lớp học!'), 'error');
+      return;
+    }
+
     const successMsg = currentLang === 'en' ? `Successfully registered for "${classItem.nameEn}"!` : `Đăng ký lớp "${classItem.nameVi}" thành công!`;
     showToast(successMsg, 'success');
   };
 
-  // 1. Đây là code để tính toán danh sách lớp cộng đồng hiển thị trong tuần mốc kèm trạng thái đăng ký và sĩ số thực tế
-  // 2. Cách code hoạt động: Dựa vào BASE_COMMUNITY_CLASSES, kết hợp joinedClasses để kiểm tra lớp nào đã được đăng ký (nếu đăng ký thì slots tăng 1)
+  // Đây là code tính toán danh sách lớp cộng đồng trong tuần kết hợp trạng thái sĩ số thực tế từ MySQL
+  // Cách code hoạt động: Hợp nhất BASE_COMMUNITY_CLASSES với mockDb.classes theo ID và bổ sung các lớp mới do Admin tạo
   const enrichedWeekClasses = useMemo(() => {
     if (weekOffset !== 0) {
       return [];
     }
+    const dbClasses = Array.isArray(mockDb?.classes) ? mockDb.classes : [];
+    const DAY_INDEX_MAP = { mon: 0, tue: 1, wed: 2, thu: 3, fri: 4, sat: 5, sun: 6 };
+    const DAY_KEY_MAP = { mon: 'T2 19/10', tue: 'T3 20/10', wed: 'T4 21/10', thu: 'T5 22/10', fri: 'T6 23/10', sat: 'T7 24/10', sun: 'CN 25/10' };
+    if (dbClasses.length > 0) {
+      const expandedSessions = [];
+      dbClasses.filter(d => d.isActive !== false).forEach(d => {
+        const baseItem = BASE_COMMUNITY_CLASSES.find(b => String(b.id) === String(d.id));
+        const enrolledList = Array.isArray(d.enrolledMembers) ? d.enrolledMembers : [];
+        const isEnrolled = enrolledList.includes(activeMemberId);
+        const maxSlots = Number(d.maxSlots ?? baseItem?.maxSlots ?? 25);
+        const liveSlots = Number(d.currentSlots ?? d.enrolledCount ?? enrolledList.length ?? 0);
+        const schedulesArr = Array.isArray(d.schedules) && d.schedules.length > 0 ? d.schedules : [];
+        if (schedulesArr.length > 0) {
+          schedulesArr.forEach((sc, idx) => {
+            const dIdx = DAY_INDEX_MAP[sc.dayOfWeek] ?? 0;
+            expandedSessions.push({
+              id: d.id,
+              scheduleKey: sc.id || `${d.id}-${sc.dayOfWeek}-${idx}`,
+              dayIndex: dIdx,
+              dayKey: DAY_KEY_MAP[sc.dayOfWeek] || 'T2 19/10',
+              nameVi: d.name || baseItem?.nameVi || '',
+              nameEn: d.nameEn || baseItem?.nameEn || d.name || '',
+              timeText: `${sc.startTime || '06:00'} - ${sc.endTime || '07:00'}`,
+              instructor: sc.instructor || d.instructor || '',
+              room: sc.room || d.room || 'Studio 01',
+              baseSlots: liveSlots,
+              maxSlots,
+              isFull: Boolean(d.isFull) || liveSlots >= maxSlots,
+              isEnrolled,
+              currentSlots: Math.min(liveSlots, maxSlots)
+            });
+          });
+        } else {
+          expandedSessions.push({
+            id: d.id,
+            scheduleKey: d.id,
+            dayIndex: Number.isFinite(Number(d.dayIndex)) ? Number(d.dayIndex) : (baseItem?.dayIndex ?? 0),
+            dayKey: d.dayKey || baseItem?.dayKey || 'T2 19/10',
+            nameVi: d.name || baseItem?.nameVi || '',
+            nameEn: d.nameEn || baseItem?.nameEn || d.name || '',
+            timeText: d.timeText || d.timeSlot || baseItem?.timeText || '18:00 - 19:00',
+            instructor: d.instructor || '',
+            room: d.room || 'Studio 01',
+            baseSlots: liveSlots,
+            maxSlots,
+            isFull: Boolean(d.isFull) || liveSlots >= maxSlots,
+            isEnrolled,
+            currentSlots: Math.min(liveSlots, maxSlots)
+          });
+        }
+      });
+      return expandedSessions;
+    }
     return BASE_COMMUNITY_CLASSES.map(cls => {
       const isEnrolled = joinedClasses.some(jc => jc.classId === cls.id || jc.name === cls.nameVi);
-      // Nếu đã đăng ký và lớp chưa phải là lớp mặc định đã đăng ký (cls-4) thì tăng slot lên 1
       const currentSlots = isEnrolled && cls.id !== 'cls-4' ? Math.min(cls.baseSlots + 1, cls.maxSlots) : cls.baseSlots;
       return {
         ...cls,
+        scheduleKey: cls.id,
         isEnrolled,
         currentSlots
       };
     });
-  }, [weekOffset, joinedClasses]);
+  }, [weekOffset, mockDb, joinedClasses, activeMemberId]);
 
   // 1. Đây là code để lọc danh sách lớp theo từ khóa tìm kiếm
   // 2. Cách code hoạt động: So sánh mainSearchText với tên lớp tiếng Việt, tiếng Anh hoặc tên huấn luyện viên
@@ -419,13 +441,15 @@ export default function CommunityClassesScreen() {
     }, 300);
   };
 
-  // 1. Đây là code để lọc danh sách chi nhánh theo từ khóa tìm kiếm
-  // 2. Cách code hoạt động: Kiểm tra tên, số điện thoại hoặc địa chỉ có chứa chuỗi branchSearchText (không phân biệt chữ hoa thường) hay không
+  // Đây là code lọc danh sách chi nhánh đồng bộ từ MySQL theo từ khóa tìm kiếm
+  // Cách code hoạt động: Đọc mockDb.branches (nếu chưa có thì dùng BRANCHES_DATA) và lọc theo tên, địa chỉ hoặc hotline
   const filteredBranches = useMemo(() => {
-    if (!branchSearchText.trim()) return BRANCHES_DATA;
+    const dbBranches = Array.isArray(mockDb?.branches) ? mockDb.branches : [];
+    const sourceBranches = dbBranches.length > 0 ? dbBranches : BRANCHES_DATA;
+    if (!branchSearchText.trim()) return sourceBranches;
     const query = branchSearchText.toLowerCase().trim();
-    return BRANCHES_DATA.filter(b => b.name.toLowerCase().includes(query) || b.address.toLowerCase().includes(query) || b.phone.includes(query));
-  }, [branchSearchText]);
+    return sourceBranches.filter(b => b.name.toLowerCase().includes(query) || b.address.toLowerCase().includes(query) || (b.phone || '').includes(query));
+  }, [branchSearchText, mockDb]);
 
   // 1. Đây là code để xử lý khi người dùng quay lại màn hình trước
   // 2. Cách code hoạt động: Kiểm tra có thể goBack() không, nếu không thì điều hướng an toàn về màn hình /home
@@ -465,9 +489,30 @@ export default function CommunityClassesScreen() {
               }} /></TouchableOpacity></View><View style={[styles.activeContractBox, {
             backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
             borderColor: isDarkMode ? '#334155' : '#E2E8F0'
-          }]}><View style={styles.activeContractHeaderRow}><Text style={styles.activeContractName} numberOfLines={1}>GÓI 1 THÁNG - WTKM-05102026-5092</Text><View style={styles.activeContractBadge}><Text style={styles.activeContractBadgeText}>{currentLang === 'en' ? 'Active' : 'Đang hoạt động'}</Text></View></View><Text style={[styles.activeContractValidity, {
-              color: isDarkMode ? '#94A3B8' : '#4B5563'
-            }]}>{currentLang === 'en' ? 'Valid: 05/10/2026 - 05/11/2026 (11 days left)' : 'Hạn dùng: 05/10/2026 - 05/11/2026 (Còn 11 ngày)'}</Text></View></View><View style={[styles.searchPillContainer, {
+          }]}>
+            {(() => {
+              const memberContracts = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
+              const activeContract = memberContracts.find(c => c.type === 'HOI_VIEN') || memberContracts[0] || {};
+              const cPkg = String(activeContract.packageName || 'GÓI 1 THÁNG').toUpperCase();
+              const cCode = activeContract.code || 'WTKM-05102026-5092';
+              const cStart = activeContract.startDate || '05/10/2026';
+              const cEnd = activeContract.endDate || '05/11/2026';
+              const cRem = activeContract.remainingDays ?? 11;
+              return (
+                <>
+                  <View style={styles.activeContractHeaderRow}>
+                    <Text style={styles.activeContractName} numberOfLines={1}>{`${cPkg} - ${cCode}`}</Text>
+                    <View style={styles.activeContractBadge}>
+                      <Text style={styles.activeContractBadgeText}>{currentLang === 'en' ? 'Active' : 'Đang hoạt động'}</Text>
+                    </View>
+                  </View>
+                  <Text style={[styles.activeContractValidity, {
+                    color: isDarkMode ? '#94A3B8' : '#4B5563'
+                  }]}>{currentLang === 'en' ? `Valid: ${cStart} - ${cEnd} (${cRem} days left)` : `Hạn dùng: ${cStart} - ${cEnd} (Còn ${cRem} ngày)`}</Text>
+                </>
+              );
+            })()}
+          </View></View><View style={[styles.searchPillContainer, {
           backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
           borderColor: isDarkMode ? '#334155' : '#F1F5F9'
         }]}><Ionicons name="search-outline" size={20} color="#0088FF" style={{
@@ -495,7 +540,7 @@ export default function CommunityClassesScreen() {
                 }]}>{dayItem.label}</Text></View><View style={styles.dayColRight}>{matchedClasses.length > 0 ? matchedClasses.map(cls => {
                   const isEnrolled = cls.isEnrolled;
                   const isFull = cls.isFull && !isEnrolled;
-                  return <View key={cls.id} style={[styles.classCardItem, {
+                  return <View key={cls.scheduleKey || cls.id} style={[styles.classCardItem, {
                     backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
                     borderColor: isDarkMode ? '#334155' : '#E2E8F0'
                   }]}><Text style={[styles.classNameText, {

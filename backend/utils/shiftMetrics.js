@@ -47,10 +47,18 @@ function getShiftMetrics(db, shiftKey = 'morning', branchCode = null) {
     selected: idx === 0
   }));
 
-  // Lọc lớp học theo ca thực tế và tính toán sĩ số chính xác
+  // Lọc lớp học đang hoạt động theo lịch từng buổi (class_schedules) hoặc ca mặc định
+  const normalizedShiftKey = shiftKey === 'night' ? 'evening' : shiftKey;
   const shiftClasses = classes.filter(cls => {
+    if (cls.isActive === false) return false;
     if (shiftKey === 'all') return true;
-    if (cls.shift === shiftKey) return true;
+    if (Array.isArray(cls.schedules) && cls.schedules.length > 0) {
+      return cls.schedules.some(sc => {
+        const scShift = sc.shift === 'night' ? 'evening' : sc.shift;
+        return sc.isActive !== false && scShift === normalizedShiftKey;
+      });
+    }
+    if ((cls.shift === 'night' ? 'evening' : cls.shift) === normalizedShiftKey) return true;
     const time = (cls.schedule || cls.timeSlot || '');
     if (shiftKey === 'morning') return time.includes('06:') || time.includes('07:') || time.includes('08:') || time.includes('09:') || time.includes('10:') || time.includes('11:') || time.includes('12:') || time.includes('13:');
     if (shiftKey === 'afternoon') return time.includes('14:') || time.includes('15:') || time.includes('16:') || time.includes('17:') || time.includes('18:') || time.includes('19:') || time.includes('20:') || time.includes('21:');
@@ -68,10 +76,10 @@ function getShiftMetrics(db, shiftKey = 'morning', branchCode = null) {
     };
   });
 
-  // Hợp đồng nợ
-  const debtContracts = contracts.filter(c => (Number(c.remainingDebt) || 0) > 0);
+  // Hợp đồng nợ & đang hiệu lực
+  const debtContracts = contracts.filter(c => (Number(c.remainingDebt) || 0) > 0 && String(c.status || '').toUpperCase() !== 'CANCELLED' && String(c.status || '').toUpperCase() !== 'UPGRADED');
   const totalDebt = debtContracts.reduce((sum, c) => sum + (Number(c.remainingDebt) || 0), 0);
-  const activeContracts = contracts.filter(c => c.status === 'active').length;
+  const activeContracts = contracts.filter(c => String(c.status || '').toUpperCase() === 'ACTIVE').length;
   const totalMembers = users.length; // Thống nhất 100% giữa SSR và Client JS
 
   return {

@@ -9,7 +9,7 @@ import { Ionicons } from "@expo/vector-icons";
 const translations = {
   VI: {
     title: "ĐĂNG NHẬP",
-    phonePlaceholder: "Số điện thoại",
+    phonePlaceholder: "Số điện thoại hoặc Email",
     passwordPlaceholder: "Mật khẩu",
     loginBtn: "Đăng nhập",
     infoText1: "Nếu bạn quên mật khẩu, vui lòng liên hệ số tổng đài ",
@@ -19,7 +19,7 @@ const translations = {
   },
   EN: {
     title: "LOGIN",
-    phonePlaceholder: "Phone number",
+    phonePlaceholder: "Phone number or Email",
     passwordPlaceholder: "Password",
     loginBtn: "Login",
     infoText1: "If you forgot your password, please contact the hotline ",
@@ -67,7 +67,7 @@ export default function LoginScreen() {
   //    - (TC06) Kiểm tra bảo mật giao diện: Màn hình /login tuyệt đối không chứa bất kỳ khung hay dòng text nào để lộ tài khoản/mật khẩu test; nút "Đăng ký tài khoản?" là thành phần cuối cùng ở đáy thẻ trắng.
   // 1. Đây là code để hiển thị / xử lý hàm đăng nhập hội viên có xác thực bảo mật
   // 2. Cách code hoạt động: Kiểm tra rỗng, đối chiếu số điện thoại / email và mật khẩu trong mảng registeredUsers trước khi cho phép vào /home
-  const handleLogin = () => {
+  const handleLogin = async () => {
     setErrorMessage('');
     const cleanAccount = phone.trim();
     const cleanPassword = password.trim();
@@ -78,27 +78,30 @@ export default function LoginScreen() {
       return;
     }
 
-    // Bước 2 & Bước 3: Tìm kiếm user trong registeredUsers và đối chiếu mật khẩu
-    const result = login(cleanAccount, cleanPassword);
-    if (!result.success) {
-      if (result.errorType === 'NOT_FOUND') {
+    // Bước 2 & Bước 3: Xác thực tài khoản hội viên trực tiếp với Backend / MySQL qua AppContext
+    setIsLoading(true);
+    const result = await login(cleanAccount, cleanPassword);
+    if (!result || !result.success) {
+      setIsLoading(false);
+      if (result?.message) {
+        setErrorMessage(result.message);
+      } else if (result?.errorType === 'NOT_FOUND') {
         setErrorMessage(langUpper === 'EN' ? 'Account does not exist. Please register!' : 'Tài khoản không tồn tại trong hệ thống. Vui lòng đăng ký!');
-      } else if (result.errorType === 'WRONG_PASSWORD') {
+      } else if (result?.errorType === 'WRONG_PASSWORD') {
         setErrorMessage(langUpper === 'EN' ? 'Incorrect password. Please try again!' : 'Mật khẩu không chính xác. Vui lòng thử lại!');
       } else {
-        setErrorMessage(result.message);
+        setErrorMessage(langUpper === 'EN' ? 'Login failed. Please try again.' : 'Đăng nhập thất bại. Vui lòng thử lại.');
       }
       return;
     }
 
-    // Bước 4: Đăng nhập thành công -> hiển thị overlay chờ rồi vào /home
-    setIsLoading(true);
+    // Bước 4: Đăng nhập thành công -> chuyển mượt sang /home
     setTimeout(() => {
       setIsLoading(false);
       router.replace('/home');
-    }, 1200);
+    }, 450);
   };
-  return <View style={styles.background}><View style={styles.card}><View style={styles.headerRow}><View style={styles.logoContainer}><Image source={require("../img/Logo.png")} style={styles.logoImage} resizeMode="contain" /></View><View style={styles.langToggle}><TouchableOpacity style={langUpper === 'EN' ? styles.langActive : styles.langInactive} onPress={() => setCurrentLang('en')}><Text style={langUpper === 'EN' ? styles.langTextActive : styles.langTextInactive}>EN</Text></TouchableOpacity><TouchableOpacity style={langUpper === 'VI' ? styles.langActive : styles.langInactive} onPress={() => setCurrentLang('vi')}><Text style={langUpper === 'VI' ? styles.langTextActive : styles.langTextInactive}>VI</Text></TouchableOpacity></View></View><Text style={styles.title}>{t.title}</Text>{errorMessage ? <View style={styles.errorContainer}><Ionicons name="alert-circle" size={18} color="#EF4444" style={styles.errorIcon} /><Text style={styles.errorText}>{errorMessage}</Text></View> : null}<TextInput style={styles.input} placeholder={t.phonePlaceholder} placeholderTextColor="#666" keyboardType="phone-pad" onChangeText={val => {
+  return <View style={styles.background}><View style={styles.card}><View style={styles.headerRow}><View style={styles.logoContainer}><Image source={require("../img/Logo.png")} style={styles.logoImage} resizeMode="contain" /></View><View style={styles.langToggle}><TouchableOpacity style={langUpper === 'EN' ? styles.langActive : styles.langInactive} onPress={() => setCurrentLang('en')}><Text style={langUpper === 'EN' ? styles.langTextActive : styles.langTextInactive}>EN</Text></TouchableOpacity><TouchableOpacity style={langUpper === 'VI' ? styles.langActive : styles.langInactive} onPress={() => setCurrentLang('vi')}><Text style={langUpper === 'VI' ? styles.langTextActive : styles.langTextInactive}>VI</Text></TouchableOpacity></View></View><Text style={styles.title}>{t.title}</Text>{errorMessage ? <View style={styles.errorContainer}><Ionicons name="alert-circle" size={18} color="#EF4444" style={styles.errorIcon} /><Text style={styles.errorText}>{errorMessage}</Text></View> : null}<TextInput style={styles.input} placeholder={t.phonePlaceholder} placeholderTextColor="#666" keyboardType="default" autoCapitalize="none" autoCorrect={false} onChangeText={val => {
         setPhone(val);
         if (errorMessage) setErrorMessage('');
       }} value={phone} /><View style={styles.passwordContainer}><TextInput style={styles.inputPassword} placeholder={t.passwordPlaceholder} placeholderTextColor="#666" secureTextEntry={!showPassword} onChangeText={val => {

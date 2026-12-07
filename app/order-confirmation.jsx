@@ -95,17 +95,35 @@ export default function OrderConfirmationScreen() {
     t,
     selectedVoucher,
     setSelectedVoucher,
-    globalVouchers
+    globalVouchers,
+    mockDb,
+    selectedBranch: globalSelectedBranch,
+    createMemberOrder
   } = useApp();
   const params = useLocalSearchParams();
+  const [isPayingOrder, setIsPayingOrder] = useState(false);
 
-  // 1. Đây là code để nhận thông tin gói tập được truyền từ màn hình Chi tiết gói tập
-  // 2. Cách code hoạt động: Trích xuất các tham số tên gói, giá tiền, loại gói; mặc định gói 1 tháng 320.000
-  const packageName = params.name || 'GÓI 1 THÁNG';
-  const packagePrice = params.price || '320.000';
-  const packageType = params.type || 'HOI_VIEN';
+  // Đây là code để đồng bộ gói tập được chọn với dữ liệu MySQL mới nhất
+  // Cách code hoạt động: Tìm gói tương ứng trong mockDb.packages theo id hoặc tên để luôn lấy đúng giá từ CSDL
+  const livePackage = useMemo(() => {
+    const pkgs = Array.isArray(mockDb?.packages) ? mockDb.packages : [];
+    const targetId = params.id ? String(params.id) : '';
+    const targetName = String(params.name || '').trim().toUpperCase();
+    return pkgs.find(p => (targetId && String(p.id) === targetId) || (targetName && String(p.name || '').trim().toUpperCase() === targetName)) || null;
+  }, [mockDb, params.id, params.name]);
 
-  // Chuyển đổi chuỗi giá tiền sang dạng số (ví dụ: '320.000' -> 320000)
+  const packageId = livePackage?.id || params.id || 'pkg-1';
+  const packageName = (livePackage?.name || params.name || 'GÓI 1 THÁNG').toUpperCase();
+  const packagePrice = useMemo(() => {
+    if (livePackage && Number(livePackage.price) > 0) {
+      return Number(livePackage.price).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    }
+    return params.price || '320.000';
+  }, [livePackage, params.price]);
+  const packageType = livePackage?.type || params.type || 'HOI_VIEN';
+
+  // Đây là code để chuyển đổi chuỗi giá tiền sang dạng số nguyên
+  // Cách code hoạt động: Loại bỏ ký tự không phải số từ packagePrice và parse thành số nguyên phục vụ tính giảm giá
   const basePriceNumber = useMemo(() => {
     const digits = String(packagePrice || '').replace(/[^\d]/g, '');
     return digits ? parseInt(digits, 10) : 320000;
@@ -220,7 +238,7 @@ export default function OrderConfirmationScreen() {
   }, [basePriceNumber, discountAmount]);
 
   // 1. Đây là code để quản lý chi nhánh đang được chọn mua gói
-  const [selectedBranch, setSelectedBranch] = useState('Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
+  const [selectedBranch, setSelectedBranch] = useState(globalSelectedBranch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
 
   // 1. Đây là code để quản lý phương thức thanh toán đang chọn
   const [paymentMethod, setPaymentMethod] = useState('Thanh toán tại phòng tập');
@@ -254,7 +272,35 @@ export default function OrderConfirmationScreen() {
   const vouchersList = globalVouchers || [];
 
   // Lọc chi nhánh theo từ khóa tìm kiếm
-  const filteredBranches = BRANCHES_DATA.filter(b => b.name.toLowerCase().includes(branchSearchKeyword.toLowerCase()) || b.address.toLowerCase().includes(branchSearchKeyword.toLowerCase()));
+  const effectiveBranchesList = useMemo(() => {
+    const dbBranches = Array.isArray(mockDb?.branches) ? mockDb.branches : [];
+    return dbBranches.length > 0 ? dbBranches : BRANCHES_DATA;
+  }, [mockDb]);
+  const filteredBranches = effectiveBranchesList.filter(b => b.name.toLowerCase().includes(branchSearchKeyword.toLowerCase()) || b.address.toLowerCase().includes(branchSearchKeyword.toLowerCase()));
+
+  // Đây là code để gửi yêu cầu tạo đơn hàng và kích hoạt hợp đồng thực tế xuống Backend MySQL
+  // Cách code hoạt động: Chống nhấn đúp khi đang xử lý, gọi createMemberOrder truyền thông tin gói, chi nhánh, voucher và phương thức thanh toán
+  const handlePayNow = async () => {
+    if (isPayingOrder) return;
+    setIsPayingOrder(true);
+    try {
+      const res = await createMemberOrder({
+        packageId,
+        packageName,
+        branch: selectedBranch,
+        voucherCode: appliedVoucher?.code || '',
+        paymentMethod
+      });
+      if (res && res.success) {
+        if (setSelectedVoucher) setSelectedVoucher(null);
+        setShowSuccessModal(true);
+      } else {
+        triggerToast(res?.message || (currentLang === 'en' ? 'Unable to process order payment!' : 'Không thể xử lý thanh toán đơn hàng!'));
+      }
+    } finally {
+      setIsPayingOrder(false);
+    }
+  };
   return <SafeAreaView style={[styles.safeArea, {
     backgroundColor: isDarkMode ? '#0B1120' : '#F8FAFC'
   }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B1120' : '#FFFFFF'} /><ScreenTransitionWrapper type="sub">{toastMessage ? <View style={styles.toastErrorBanner}><Ionicons name="alert-circle" size={20} color="#FFFFFF" style={{
@@ -381,7 +427,7 @@ export default function OrderConfirmationScreen() {
         borderColor: isDarkMode ? '#334155' : 'rgba(0, 0, 0, 0.05)'
       }]}><View style={styles.bottomPriceCol}><Text style={[styles.bottomPriceLabel, {
             color: isDarkMode ? '#94A3B8' : '#0F172A'
-          }]}>{t('amountToPay')}</Text><Text style={styles.bottomPriceValue}>{formatCurrency(finalAmountToPay)}</Text></View><TouchableOpacity style={styles.floatingActionBtn} activeOpacity={0.8} onPress={() => setShowSuccessModal(true)}><Text style={styles.floatingActionBtnText}>{t('payNow')}</Text></TouchableOpacity></View><Modal visible={showBranchSheet} transparent animationType="slide" onRequestClose={() => setShowBranchSheet(false)}><View style={styles.modalOverlay}><TouchableOpacity style={styles.modalBackdropDismiss} activeOpacity={1} onPress={() => setShowBranchSheet(false)} /><View style={[styles.bottomSheetContainerLarge, {
+          }]}>{t('amountToPay')}</Text><Text style={styles.bottomPriceValue}>{formatCurrency(finalAmountToPay)}</Text></View><TouchableOpacity style={[styles.floatingActionBtn, isPayingOrder && { opacity: 0.7 }]} activeOpacity={0.8} disabled={isPayingOrder} onPress={handlePayNow}><Text style={styles.floatingActionBtnText}>{t('payNow')}</Text></TouchableOpacity></View><Modal visible={showBranchSheet} transparent animationType="slide" onRequestClose={() => setShowBranchSheet(false)}><View style={styles.modalOverlay}><TouchableOpacity style={styles.modalBackdropDismiss} activeOpacity={1} onPress={() => setShowBranchSheet(false)} /><View style={[styles.bottomSheetContainerLarge, {
             backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF'
           }]}><View style={styles.dragIndicator} /><Text style={[styles.bottomSheetTitle, {
               color: isDarkMode ? '#F8FAFC' : '#0F172A'
@@ -457,7 +503,7 @@ export default function OrderConfirmationScreen() {
                           color: isDarkMode ? '#F8FAFC' : '#0F172A'
                         }]}>{voucher.titleVi}</Text></View><Text style={[styles.sheetVoucherDesc, {
                         color: isDarkMode ? '#94A3B8' : '#64748B'
-                      }]}>{voucher.descVi}</Text>{!eligible ? <Text style={styles.ineligibleWarningText}>{"\u26A0 "}{voucher.applicableNoteVi}</Text> : null}<Text style={[styles.sheetVoucherExpiry, {
+                      }]}>{voucher.descVi}</Text>{!eligible ? <Text style={styles.ineligibleWarningText}>{voucher.applicableNoteVi}</Text> : null}<Text style={[styles.sheetVoucherExpiry, {
                         color: isDarkMode ? '#64748B' : '#94A3B8'
                       }]}>{voucher.expiryVi}</Text></View><View style={styles.sheetVoucherCheckCol}>{isSelected ? <Ionicons name="checkmark-circle" size={24} color="#0088FF" /> : <Ionicons name="ellipse-outline" size={20} color={isDarkMode ? '#475569' : '#CBD5E1'} />}</View></View></TouchableOpacity>;
               })}</ScrollView></View></View></Modal><Modal visible={showPaymentSheet} transparent animationType="slide" onRequestClose={() => setShowPaymentSheet(false)}><View style={styles.modalOverlay}><TouchableOpacity style={styles.modalBackdropDismiss} activeOpacity={1} onPress={() => setShowPaymentSheet(false)} /><View style={[styles.bottomSheetContainerMedium, {

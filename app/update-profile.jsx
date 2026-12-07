@@ -3,6 +3,7 @@ import { StyleSheet, Text, View, Image, TextInput, TouchableOpacity, ScrollView,
 import * as ImagePicker from "expo-image-picker";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans";
 import { useApp, getGenderDisplay, GENDER_OPTIONS } from "../context/AppContext";
+import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { router } from "expo-router";
 import { compressImageFileToBase64, compressDataUriToBase64 } from "../utils/imageCompressor";
 import { Ionicons } from "@expo/vector-icons";
@@ -113,7 +114,8 @@ export default function UpdateProfileScreen() {
     colors,
     t,
     userProfile,
-    updateUserProfile
+    updateUserProfile,
+    mockDb
   } = useApp();
 
   // ==========================================
@@ -296,7 +298,7 @@ export default function UpdateProfileScreen() {
    *          chọn ảnh mới từ máy; ảnh hiển thị ngay trên avatar khung vuông và lưu đồng bộ sang 2 màn hình kia.
    * =========================================================================
    */
-  const handleSaveProfile = () => {
+  const handleSaveProfile = async () => {
     const newErrors = {};
 
     // 1. Kiểm tra Tên khách hàng *
@@ -348,10 +350,9 @@ export default function UpdateProfileScreen() {
     // Xóa lỗi cũ nếu kiểm tra thành công
     setErrors({});
 
-    // 1. Đây là code cập nhật thông tin hồ sơ và lưu chuỗi Base64 ảnh đại diện vào AppContext, localStorage và MySQL
-    // 2. Cách code hoạt động: Gửi trọn vẹn thông tin hội viên cùng chuỗi Base64 của avatar tới updateUserProfile,
-    //    đồng bộ hóa tức thì trên bộ nhớ trình duyệt và đẩy dữ liệu lên cơ sở dữ liệu MySQL 127.0.0.1
-    updateUserProfile({
+    // Đây là code cập nhật thông tin hồ sơ và lưu trực tiếp lên cơ sở dữ liệu MySQL qua AppContext
+    // Cách code hoạt động: Gửi payload hồ sơ tới PUT /api/member/profile và kiểm tra kết quả trả về trước khi đóng màn hình
+    const saveRes = await updateUserProfile({
       memberId,
       fullName: fullName.trim(),
       phoneNumber: phoneNumber.trim(),
@@ -366,6 +367,11 @@ export default function UpdateProfileScreen() {
       avatar: avatarUri,
       avatarUri
     });
+
+    if (saveRes && saveRes.success === false) {
+      setErrors({ submit: saveRes.message || (currentLang === 'en' ? 'Unable to update profile' : 'Không thể cập nhật thông tin') });
+      return;
+    }
 
     // Quay lại màn hình /account-detail
     handleGoBack();
@@ -385,7 +391,7 @@ export default function UpdateProfileScreen() {
   }, (_, i) => 1960 + i);
   return <SafeAreaView style={[styles.safeArea, {
     backgroundColor: colors.screenBg
-  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.screenBg} /><View style={[styles.fixedHeader, {
+  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.screenBg} /><ScreenTransitionWrapper type="sub"><View style={[styles.fixedHeader, {
       backgroundColor: colors.cardBg,
       borderBottomColor: colors.divider
     }]}><TouchableOpacity style={styles.backButton} onPress={handleGoBack} activeOpacity={0.7} hitSlop={{
@@ -553,13 +559,13 @@ export default function UpdateProfileScreen() {
             setShowBranchModal(true);
           }}><Text style={[styles.branchSelectText, {
               color: colors.textPrimary
-            }]} numberOfLines={2}>{branch}</Text><Ionicons name="chevron-down" size={20} color="#0088FF" style={styles.branchSelectChevron} /></TouchableOpacity>{errors.branch && <Text style={styles.errorMessageText}>{errors.branch}</Text>}</View><TouchableOpacity style={styles.saveButton} activeOpacity={0.85} onPress={handleSaveProfile}><Text style={styles.saveButtonText}>{t('saveBtn') || 'Lưu'}</Text></TouchableOpacity></View></ScrollView><Modal visible={showBranchModal} transparent animationType="slide" onRequestClose={() => setShowBranchModal(false)}><TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setShowBranchModal(false)}><TouchableOpacity style={[styles.bottomSheetContainer, {
+            }]} numberOfLines={2}>{branch}</Text><Ionicons name="chevron-down" size={20} color="#0088FF" style={styles.branchSelectChevron} /></TouchableOpacity>{errors.branch && <Text style={styles.errorMessageText}>{errors.branch}</Text>}</View>{errors.submit && <Text style={[styles.errorMessageText, { marginBottom: 8 }]}>{errors.submit}</Text>}<TouchableOpacity style={styles.saveButton} activeOpacity={0.85} onPress={handleSaveProfile}><Text style={styles.saveButtonText}>{t('saveBtn') || 'Lưu'}</Text></TouchableOpacity></View></ScrollView><Modal visible={showBranchModal} transparent animationType="slide" onRequestClose={() => setShowBranchModal(false)}><TouchableOpacity style={styles.modalBackdrop} activeOpacity={1} onPress={() => setShowBranchModal(false)}><TouchableOpacity style={[styles.bottomSheetContainer, {
           backgroundColor: colors.cardBg
         }]} activeOpacity={1}><View style={[styles.sheetHandleBar, {
             backgroundColor: isDarkMode ? '#475569' : '#D1D5DB'
           }]} /><Text style={[styles.sheetTitle, {
             color: colors.textPrimary
-          }]}>{t('branchLabel') || 'Chi nhánh'}</Text><FlatList data={BRANCH_LIST} keyExtractor={item => item.id} showsVerticalScrollIndicator={false} contentContainerStyle={styles.branchListContent} renderItem={({
+          }]}>{t('branchLabel') || 'Chi nhánh'}</Text><FlatList data={Array.isArray(mockDb?.branches) && mockDb.branches.length > 0 ? mockDb.branches : BRANCH_LIST} keyExtractor={item => item.id} showsVerticalScrollIndicator={false} contentContainerStyle={styles.branchListContent} renderItem={({
             item
           }) => {
             const isSelected = branch === item.name;
@@ -593,7 +599,7 @@ export default function UpdateProfileScreen() {
               }, isSelected && {
                 fontWeight: '600'
               }]}>{label}</Text>{isSelected && <Ionicons name="checkmark" size={18} color="#0088FF" />}</TouchableOpacity>;
-          })}</View></TouchableOpacity></Modal></SafeAreaView>;
+          })}</View></TouchableOpacity></Modal></ScreenTransitionWrapper></SafeAreaView>;
 }
 
 // 1. Đây là code định nghĩa bảng kiểu dáng StyleSheet cho Màn hình Cập nhật thông tin
