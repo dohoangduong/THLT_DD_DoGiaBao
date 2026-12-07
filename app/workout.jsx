@@ -126,7 +126,9 @@ export default function WorkoutScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    unreadNotificationCount
   } = useApp();
 
   // 1. Đây là code khai báo State quản lý tháng và năm đang được chọn xem lịch
@@ -174,14 +176,32 @@ export default function WorkoutScreen() {
     }
   };
 
+  // Đây là code lọc danh sách check-in tập luyện theo tháng/năm từ dữ liệu MySQL
+  // Cách code hoạt động: Đọc mockDb.checkins (loại trừ dịch vụ PT), tách ngày/tháng/năm và tính tập hợp ngày đã tập thực tế
+  const dbAllCheckins = Array.isArray(mockDb?.checkins) ? mockDb.checkins : [];
+  const memberCheckinsOnly = dbAllCheckins.filter(c => !['SERVICE', 'DICH_VU', 'PT'].includes(String(c.type || '').toUpperCase()));
+  const monthPrefix = `${String(selectedMonth).padStart(2, '0')}/${selectedYear}`;
+  const isOct2026 = selectedYear === 2026 && selectedMonth === 10;
+  const monthHistoryList = dbAllCheckins.length > 0
+    ? memberCheckinsOnly.filter(c => String(c.date || c.datetime || '').includes(monthPrefix)).map(c => {
+        const dtStr = String(c.date || c.datetime || '').trim();
+        const [dPart, tPart] = dtStr.includes(' ') ? dtStr.split(' ') : [dtStr, c.time || '18:00'];
+        return {
+          id: c.id,
+          date: dPart,
+          time: c.time || tPart || '18:00',
+          branch: c.branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12'
+        };
+      })
+    : (isOct2026 ? OCT_2026_HISTORY : []);
+  const workedDaysSet = new Set(
+    dbAllCheckins.length > 0
+      ? monthHistoryList.map(item => parseInt(String(item.date || '').split('/')[0], 10)).filter(n => !Number.isNaN(n))
+      : (isOct2026 ? OCT_2026_WORKED_DAYS : [])
+  );
+
   // 1. Đây là code thuật toán tính toán lịch động cho bất kỳ tháng/năm nào
-  // 2. Cách code hoạt động:
-  //    - Tính số ngày trong tháng hiện tại: daysInCurrentMonth
-  //    - Tính số ngày trong tháng trước: daysInPrevMonth
-  //    - Tính ngày đầu tháng rơi vào thứ mấy trong tuần (0: Thứ 2 -> 6: Chủ Nhật)
-  //    - Tạo mảng leadingDays chứa các ngày cuối của tháng trước
-  //    - Tạo mảng currentMonthDays chứa các ngày trong tháng (kiểm tra isWorked nếu là tháng 10/2026)
-  //    - Chia thành các hàng lưới 7 cột hoàn chỉnh
+  // 2. Cách code hoạt động: Tính số ngày tháng hiện tại/tháng trước, xác định ngày đầu tuần và tô màu các ngày đã tập
   const daysInCurrentMonth = new Date(selectedYear, selectedMonth, 0).getDate();
   const daysInPrevMonth = new Date(selectedYear, selectedMonth - 1, 0).getDate();
   const firstDayOfWeek = (new Date(selectedYear, selectedMonth - 1, 1).getDay() + 6) % 7;
@@ -197,10 +217,9 @@ export default function WorkoutScreen() {
   }
 
   // Các ngày trong tháng hiện tại
-  const isOct2026 = selectedYear === 2026 && selectedMonth === 10;
   const currentMonthDays = [];
   for (let d = 1; d <= daysInCurrentMonth; d++) {
-    const isWorked = isOct2026 && OCT_2026_WORKED_DAYS.includes(d);
+    const isWorked = workedDaysSet.has(d);
     currentMonthDays.push({
       key: `cur-${d}`,
       day: d,
@@ -222,10 +241,10 @@ export default function WorkoutScreen() {
     calendarRows.push(row);
   }
 
-  // 1. Đây là code tính toán số lượng ngày Không tập luyện và Đã tập luyện
-  // 2. Cách code hoạt động: Nếu ở tháng 10/2026 thì có 7 ngày đã tập và 24 ngày không tập; ở các tháng khác thì 0 ngày đã tập và toàn bộ ngày trong tháng là không tập
-  const workoutCount = isOct2026 ? 7 : 0;
-  const restCount = isOct2026 ? 24 : daysInCurrentMonth;
+  // 1. Đây là code tính toán số lượng ngày Không tập luyện và Đã tập luyện thực tế
+  // 2. Cách code hoạt động: Đếm số ngày duy nhất đã check-in từ workedDaysSet và phần còn lại trong tháng
+  const workoutCount = workedDaysSet.size;
+  const restCount = Math.max(0, daysInCurrentMonth - workoutCount);
 
   // Chuỗi hiển thị tháng/năm dạng MM/YYYY
   const monthYearDisplay = `${String(selectedMonth).padStart(2, '0')}/${selectedYear}`;
@@ -293,7 +312,7 @@ export default function WorkoutScreen() {
                   }]}>{cell.day}</Text></View>;
               })}</View>)}</View></View><Text style={[styles.historySectionTitleText, {
           color: isDarkMode ? '#FFFFFF' : '#111827'
-        }]}>{t('workoutHistory') || 'Lịch sử tập luyện'}</Text>{isOct2026 ? <View style={styles.historyListContainer}>{OCT_2026_HISTORY.map(item => <View key={item.id} style={[styles.historyCard, {
+        }]}>{t('workoutHistory') || 'Lịch sử tập luyện'}</Text>{monthHistoryList.length > 0 ? <View style={styles.historyListContainer}>{monthHistoryList.map(item => <View key={item.id} style={[styles.historyCard, {
             backgroundColor: isDarkMode ? '#1E222B' : '#FFFFFF',
             borderColor: isDarkMode ? '#2C3038' : '#F1F5F9'
           }]}><View style={styles.historyRow}><Ionicons name="calendar-outline" size={16} color="#0088FF" style={styles.historyRowIcon} /><Text style={[styles.historyRowText, {
@@ -311,7 +330,7 @@ export default function WorkoutScreen() {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }]}>{t('navHome')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/contract')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name="document-text-outline" size={23} color={isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
-            }]}>{t('navContract')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => {}} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name="watch" size={23} color="#0088FF" /></View><Text style={[styles.navItemText, styles.navItemTextActive]}>{t('navWorkout')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/notifications')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name="notifications-outline" size={23} color={isDarkMode ? '#94A3B8' : '#64748B'} /><View style={styles.navBadge}><Text style={styles.navBadgeText}>11</Text></View></View><Text style={[styles.navItemText, {
+            }]}>{t('navContract')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => {}} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name="watch" size={23} color="#0088FF" /></View><Text style={[styles.navItemText, styles.navItemTextActive]}>{t('navWorkout')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/notifications')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name="notifications-outline" size={23} color={isDarkMode ? '#94A3B8' : '#64748B'} />{unreadNotificationCount > 0 && <View style={styles.navBadge}><Text style={styles.navBadgeText}>{unreadNotificationCount}</Text></View>}</View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }]}>{t('navNotifications')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/account')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name="person-outline" size={23} color={isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
