@@ -1,5 +1,5 @@
 // Đây là code để hiển thị / xử lý toàn bộ trang Quản lý Gói tập & Dịch vụ PT (/project/packages) theo chuẩn Clean Light Mode
-// Cách code hoạt động: Đọc 4 nhóm gói tập cùng cấu trúc perks_json từ MySQL, phân quyền cho Nhân viên ca (TK 1-3: chỉ xem & mở Bảng so sánh 4 hạng thẻ) và Quản lý/Admin (TK 4-5: toàn quyền Thêm/Sửa/Tạm ngưng/Xóa cập nhật tức thì trên DOM không tải lại trang)
+// Cách code hoạt động: Đọc 4 nhóm gói tập cùng cấu trúc quyền lợi từ MySQL, tóm tắt quyền lợi gọn 1 dòng trên bảng, phân trang động duy nhất khớp tổng bản ghi và cung cấp modal thêm/sửa 2 cột cố định đầu/chân
 
 const { renderLayout } = require('./layout');
 
@@ -55,7 +55,7 @@ function renderPackageKpiCards(packages = []) {
         <div style="font-size: 12px; color: #475569; margin-top: 4px;">Đào tạo 1:1 &amp; Nhóm 2:1</div>
       </div>
       <div style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px; padding: 16px 18px;">
-        <div style="font-size: 12.5px; color: #64748B; font-weight: 600;">Dịch vụ Add-on &amp; Combo</div>
+        <div style="font-size: 12.5px; color: #64748B; font-weight: 600;">Dịch vụ đi kèm &amp; Combo</div>
         <div id="kpiPkgAddonCombo" style="font-size: 24px; font-weight: 800; color: #0F172A; margin-top: 6px; font-variant-numeric: tabular-nums;">${addonComboCount}</div>
         <div style="font-size: 12px; color: #475569; margin-top: 4px;">Khăn, Tủ, Xông hơi, Whey &amp; Combo</div>
       </div>
@@ -73,7 +73,7 @@ function renderPackageModals(canManagePackages) {
         <div class="modal-header" style="flex-shrink: 0; border-bottom: 1px solid #E2E8F0; background: #FFFFFF;">
           <div>
             <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Bảng So Sánh Quyền Lợi 4 Hạng Thẻ Hội Viên</h3>
-            <div style="font-size: 12.5px; color: #64748B; margin-top: 2px;">Đối chiếu quyền lợi tiêu chuẩn từ MySQL để tư vấn và nâng hạng thẻ cho khách hàng</div>
+            <div style="font-size: 12.5px; color: #64748B; margin-top: 2px;">Đối chiếu quyền lợi tiêu chuẩn để tư vấn và nâng hạng thẻ cho khách hàng</div>
           </div>
           <button type="button" class="modal-close-btn" onclick="closeCompareModal()">&times;</button>
         </div>
@@ -127,10 +127,10 @@ function renderPackageModals(canManagePackages) {
                 <div class="form-group">
                   <label class="form-label">Phân loại dịch vụ<span class="req">*</span></label>
                   <select id="pkgCategory" class="form-select" onchange="togglePkgCategoryFields()">
-                    <option value="MEMBERSHIP">Hạng Thẻ Hội Viên (MEMBERSHIP)</option>
-                    <option value="PT">Huấn luyện Cá nhân (PT)</option>
-                    <option value="ADDON">Dịch vụ &amp; Tiện ích (ADDON)</option>
-                    <option value="COMBO">Gói Trải nghiệm &amp; Combo (COMBO)</option>
+                    <option value="MEMBERSHIP">Hạng thẻ hội viên</option>
+                    <option value="PT">Huấn luyện cá nhân (PT)</option>
+                    <option value="ADDON">Dịch vụ đi kèm</option>
+                    <option value="COMBO">Gói trải nghiệm &amp; Combo</option>
                   </select>
                 </div>
               </div>
@@ -179,46 +179,52 @@ function renderPackageModals(canManagePackages) {
 
               <!-- Nhóm trường ADDON -->
               <div id="pkgGroupAddon" style="display: none; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; margin-bottom: 12px;">
-                <div class="form-grid-3">
-                  <div class="form-group" style="margin-bottom: 0;">
+                <div class="form-grid-2">
+                  <div class="form-group">
                     <label class="form-label">Hình thức tính</label>
                     <select id="pkgAddonUnitType" class="form-select" onchange="toggleAddonUnitInputs()">
-                      <option value="CREDITS">Theo số lượt (CREDITS)</option>
-                      <option value="DAYS">Theo thời hạn ngày (DAYS)</option>
+                      <option value="CREDITS">Tính theo số lượt</option>
+                      <option value="DAYS">Tính theo số ngày</option>
                     </select>
                   </div>
-                  <div class="form-group" id="pkgAddonCreditsWrap" style="margin-bottom: 0;">
-                    <label class="form-label">Số lượt sử dụng<span class="req">*</span></label>
-                    <input type="number" id="pkgAddonCredits" class="form-input" value="15" min="1">
-                  </div>
-                  <div class="form-group" style="margin-bottom: 0;">
+                  <div class="form-group">
                     <label class="form-label">Thời hạn áp dụng (ngày)<span class="req">*</span></label>
                     <input type="number" id="pkgAddonDays" class="form-input" value="90" min="1">
                   </div>
+                </div>
+                <div class="form-grid-2" id="pkgAddonCreditsWrap">
+                  <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label">Số lượt sử dụng<span class="req">*</span></label>
+                    <input type="number" id="pkgAddonCredits" class="form-input" value="15" min="1">
+                  </div>
+                  <div></div>
                 </div>
               </div>
 
               <!-- Nhóm trường COMBO -->
               <div id="pkgGroupCombo" style="display: none; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px; margin-bottom: 12px;">
-                <div class="form-grid-3">
-                  <div class="form-group" style="margin-bottom: 0;">
+                <div class="form-grid-2">
+                  <div class="form-group">
                     <label class="form-label">Thời hạn thẻ (ngày)<span class="req">*</span></label>
                     <input type="number" id="pkgComboDays" class="form-input" value="14" min="1">
                   </div>
-                  <div class="form-group" style="margin-bottom: 0;">
+                  <div class="form-group">
                     <label class="form-label">Số buổi PT kèm theo</label>
                     <input type="number" id="pkgComboSessions" class="form-input" value="2" min="0">
                   </div>
+                </div>
+                <div class="form-grid-2">
                   <div class="form-group" style="margin-bottom: 0;">
-                    <label class="form-label">Số lượt dịch vụ kèm (nếu có)</label>
+                    <label class="form-label">Số lượt dịch vụ đi kèm</label>
                     <input type="number" id="pkgComboCredits" class="form-input" value="0" min="0">
                   </div>
+                  <div></div>
                 </div>
               </div>
 
-              <!-- Lưới cấu hình Quyền lợi chuẩn (perks_json) -->
+              <!-- Nhóm trường Quyền lợi đi kèm -->
               <div style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px; margin-bottom: 12px; background: #FFFFFF;">
-                <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-bottom: 10px;">Cấu hình quyền lợi chuẩn (perks_json)</div>
+                <div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-bottom: 10px;">Quyền lợi đi kèm</div>
                 <div class="form-grid-2">
                   <div class="form-group">
                     <label class="form-label">Phạm vi chi nhánh</label>
@@ -239,7 +245,7 @@ function renderPackageModals(canManagePackages) {
                     <input type="text" id="perkLockerType" class="form-input" value="Tủ đồ dùng trong ngày" placeholder="VD: Tủ đồ VIP khu ưu tiên">
                   </div>
                 </div>
-                <div class="form-grid-3">
+                <div class="form-grid-2">
                   <div class="form-group">
                     <label class="form-label">Đo InBody / tháng</label>
                     <input type="number" id="perkInbodyQuota" class="form-input" value="0" min="0">
@@ -248,20 +254,22 @@ function renderPackageModals(canManagePackages) {
                     <label class="form-label">Khách mời / tháng</label>
                     <input type="number" id="perkGuestPass" class="form-input" value="0" min="0">
                   </div>
-                  <div class="form-group">
+                </div>
+                <div class="form-grid-2">
+                  <div class="form-group" style="margin-bottom: 0;">
                     <label class="form-label">Bảo lưu tối đa (ngày)</label>
                     <input type="number" id="perkFreezeDays" class="form-input" value="0" min="0">
                   </div>
-                </div>
-                <div style="display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding-top: 4px;">
-                  <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #0F172A; font-weight: 600; cursor: pointer;">
-                    <input type="checkbox" id="perkTowelFree" style="width: 16px; height: 16px; accent-color: #0088FF;">
-                    Miễn phí khăn tập hàng ngày
-                  </label>
-                  <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #0F172A; font-weight: 600; cursor: pointer;">
-                    <input type="checkbox" id="perkSaunaAccess" style="width: 16px; height: 16px; accent-color: #0088FF;">
-                    Miễn phí xông hơi khô / ướt
-                  </label>
+                  <div style="display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; padding-bottom: 4px;">
+                    <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #0F172A; font-weight: 600; cursor: pointer;">
+                      <input type="checkbox" id="perkTowelFree" style="width: 16px; height: 16px; accent-color: #0088FF;">
+                      Miễn phí khăn tập hàng ngày
+                    </label>
+                    <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #0F172A; font-weight: 600; cursor: pointer;">
+                      <input type="checkbox" id="perkSaunaAccess" style="width: 16px; height: 16px; accent-color: #0088FF;">
+                      Miễn phí xông hơi khô / ướt
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -332,10 +340,36 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
         }
 
         function getCategoryText(cat) {
-          if (cat === 'PT') return 'Huấn luyện Cá nhân';
-          if (cat === 'ADDON') return 'Dịch vụ & Tiện ích';
+          if (cat === 'PT') return 'Huấn luyện cá nhân';
+          if (cat === 'ADDON') return 'Dịch vụ đi kèm';
           if (cat === 'COMBO') return 'Trải nghiệm & Combo';
-          return 'Hạng Thẻ Hội Viên';
+          return 'Hạng thẻ hội viên';
+        }
+
+        function summarizePkgPerksOneLine(p) {
+          const pj = p.perksJson || {};
+          const tags = [];
+          if (p.category === 'MEMBERSHIP' || p.category === 'COMBO') {
+            const scope = String(pj.branch_scope || '').trim();
+            if (/toàn|tất cả|19|16/i.test(scope)) tags.push('Toàn hệ thống');
+            else if (scope) tags.push('1 chi nhánh');
+            if (/nữ|lady/i.test(String(pj.access_zones || ''))) tags.push('Khu riêng nữ');
+            if (pj.sauna_access) tags.push('Xông hơi');
+            if (pj.towel_free) tags.push('Khăn miễn phí');
+            if (/vip|cố định/i.test(String(pj.locker_type || ''))) tags.push('Tủ đồ VIP');
+            if (/whey|bcaa/i.test(String(pj.drink_whey_info || ''))) tags.push('Whey / BCAA');
+            if (Number(pj.inbody_quota || 0) > 0) tags.push('InBody ' + pj.inbody_quota + ' lần/tháng');
+          }
+          if (tags.length === 0) {
+            const fallbackList = Array.isArray(p.perksList) && p.perksList.length > 0
+              ? p.perksList
+              : String(p.perks || '').split(',').map((s) => s.trim()).filter(Boolean);
+            fallbackList.slice(0, 3).forEach((item) => tags.push(item));
+          }
+          if (tags.length === 0) {
+            return p.durationText || 'Quyền lợi tiêu chuẩn tại quầy';
+          }
+          return tags.slice(0, 3).join(' · ');
         }
 
         function renderPkgRowsAndPaginate() {
@@ -363,10 +397,7 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
             tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 34px 16px; color: #64748B; font-size: 13.5px;">Không tìm thấy gói tập hoặc dịch vụ nào phù hợp với bộ lọc.</td></tr>';
           } else {
             tbody.innerHTML = slice.map((p) => {
-              const bullets = Array.isArray(p.perksList) && p.perksList.length > 0
-                ? p.perksList.slice(0, 3)
-                : String(p.perks || '').split(',').map((s) => s.trim()).filter(Boolean).slice(0, 3);
-              const bulletHtml = bullets.map((b) => '<li style="margin-bottom: 2px;">' + esc(b) + '</li>').join('');
+              const summaryText = summarizePkgPerksOneLine(p);
               const tierHtml = (p.category === 'MEMBERSHIP' && p.tierLabel)
                 ? '<div style="font-size: 11.5px; font-weight: 600; color: #0088FF; margin-top: 2px;">' + esc(p.tierLabel) + '</div>'
                 : '';
@@ -390,14 +421,14 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
               return '<tr data-id="' + esc(p.id) + '">' +
                 '<td>' +
                   '<div style="font-weight: 700; color: #0F172A; font-size: 13.5px;">' + esc(p.name) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums;">' + esc(p.code) + '</div>' +
+                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 1px;">' + esc(p.code) + '</div>' +
                   tierHtml +
                 '</td>' +
                 '<td><span style="color: #334155; font-weight: 600; font-size: 12.5px; white-space: nowrap;">' + esc(getCategoryText(p.category)) + '</span></td>' +
-                '<td style="font-size: 12.5px; color: #0F172A; font-weight: 600; font-variant-numeric: tabular-nums;">' + esc(p.durationText) + '</td>' +
+                '<td style="font-size: 12.5px; color: #0F172A; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">' + esc(p.durationText) + '</td>' +
                 '<td style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: #0088FF; font-size: 13.5px; white-space: nowrap;">' + esc(fmtVnd(p.price)) + '</td>' +
-                '<td style="min-width: 240px; max-width: 340px;">' +
-                  '<ul style="margin: 0; padding-left: 16px; font-size: 12px; color: #334155; line-height: 1.45;">' + bulletHtml + '</ul>' +
+                '<td style="max-width: 280px;">' +
+                  '<div title="' + esc(summaryText) + '" style="max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: #475569;">' + esc(summaryText) + '</div>' +
                 '</td>' +
                 '<td>' + statusHtml + '</td>' +
                 '<td style="text-align: right; white-space: nowrap;">' + actionHtml + '</td>' +
@@ -407,15 +438,17 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
 
           const pgBar = document.getElementById('pkgCustomPagination');
           if (pgBar) {
-            if (matched.length <= perPage) {
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị tất cả <b>' + matched.length + '</b> gói tập &amp; dịch vụ</div><div></div>';
+            if (matched.length === 0) {
+              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> gói tập</div><div></div>';
+            } else if (matched.length <= perPage) {
+              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>1 - ' + matched.length + '</b> trên tổng số <b>' + matched.length + '</b> gói tập</div><div></div>';
             } else {
               let btns = '';
               for (let p = 1; p <= totalPages; p++) {
                 const isAct = p === currentPage;
-                btns += '<button type="button" onclick="goPkgPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer;">' + p + '</button>';
+                btns += '<button type="button" onclick="goPkgPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;">' + p + '</button>';
               }
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên <b>' + matched.length + '</b> gói tập</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
+              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên tổng số <b>' + matched.length + '</b> gói tập</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
             }
           }
         }
@@ -677,15 +710,15 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
           const numPrice = Number(priceRaw);
 
           if (!name) {
-            showPkgError('Vui lòng nhập tên gói tập hiển thị (*)!', 'error');
+            showPkgError('Vui lòng nhập tên gói tập.');
             return;
           }
           if (!code) {
-            showPkgError('Vui lòng nhập mã định danh gói tập (*)!', 'error');
+            showPkgError('Vui lòng nhập mã gói tập.');
             return;
           }
           if (priceRaw === '' || isNaN(numPrice) || numPrice <= 0) {
-            showPkgError('Giá niêm yết của gói tập phải lớn hơn 0 đ!', 'error');
+            showPkgError('Giá gói tập phải lớn hơn 0 đ.');
             return;
           }
 
@@ -700,7 +733,7 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
             unitType = 'DAYS';
             durationDays = Number(document.getElementById('pkgDurationDaysMember').value);
             if (!durationDays || durationDays <= 0) {
-              showPkgError('Thời hạn sử dụng của gói phải lớn hơn 0 ngày!');
+              showPkgError('Thời hạn sử dụng của gói phải lớn hơn 0 ngày.');
               return;
             }
           } else if (category === 'PT') {
@@ -708,20 +741,20 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
             sessionCount = Number(document.getElementById('pkgSessionCountPt').value);
             durationDays = Number(document.getElementById('pkgDurationDaysPt').value) || 90;
             if (!sessionCount || sessionCount <= 0) {
-              showPkgError('Gói Huấn luyện Cá nhân (PT) phải có số buổi tập lớn hơn 0!');
+              showPkgError('Gói huấn luyện cá nhân phải có số buổi tập lớn hơn 0.');
               return;
             }
           } else if (category === 'ADDON') {
             unitType = document.getElementById('pkgAddonUnitType').value;
             durationDays = Number(document.getElementById('pkgAddonDays').value);
             if (!durationDays || durationDays <= 0) {
-              showPkgError('Thời hạn áp dụng dịch vụ cộng thêm phải lớn hơn 0 ngày!');
+              showPkgError('Thời hạn áp dụng dịch vụ đi kèm phải lớn hơn 0 ngày.');
               return;
             }
             if (unitType === 'CREDITS') {
               totalCredits = Number(document.getElementById('pkgAddonCredits').value);
               if (!totalCredits || totalCredits <= 0) {
-                showPkgError('Gói dịch vụ tính theo lượt (CREDITS) phải có số lượt sử dụng lớn hơn 0!');
+                showPkgError('Gói dịch vụ theo lượt phải có số lượt sử dụng lớn hơn 0.');
                 return;
               }
             }
@@ -775,7 +808,7 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
             });
             const result = await res.json();
             if (!res.ok || !result.success) {
-              showPkgError(result.message || 'Không thể lưu thông tin gói tập xuống MySQL!');
+              showPkgError(result.message || 'Không thể lưu thông tin gói tập. Vui lòng kiểm tra lại.');
               return;
             }
             if (id) {
@@ -886,6 +919,7 @@ function renderPackagePage(packages = [], currentUser = null) {
   const content = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
+      #packageTable td { padding: 13px 16px; vertical-align: middle; }
       @media (max-width: 1100px) {
         .pkg-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
       }
@@ -910,10 +944,10 @@ function renderPackagePage(packages = [], currentUser = null) {
 
           <select id="pkgCategoryFilter" class="filter-select" onchange="onPkgFilterChange()">
             <option value="all">Tất cả phân loại</option>
-            <option value="MEMBERSHIP">Hạng Thẻ Hội Viên</option>
-            <option value="PT">Huấn luyện Cá nhân (PT)</option>
-            <option value="ADDON">Dịch vụ &amp; Tiện ích (Add-on)</option>
-            <option value="COMBO">Gói Trải nghiệm &amp; Combo</option>
+            <option value="MEMBERSHIP">Hạng thẻ hội viên</option>
+            <option value="PT">Huấn luyện cá nhân (PT)</option>
+            <option value="ADDON">Dịch vụ đi kèm</option>
+            <option value="COMBO">Gói trải nghiệm &amp; Combo</option>
           </select>
 
           <select id="pkgTierFilter" class="filter-select" onchange="onPkgFilterChange()">
@@ -927,14 +961,14 @@ function renderPackagePage(packages = [], currentUser = null) {
       </div>
 
       <div class="table-container">
-        <table class="data-table" id="packageTable">
+        <table class="data-table" id="packageTable" data-custom-pagination="true">
           <thead>
             <tr>
               <th>Tên gói &amp; Mã gói</th>
               <th>Phân loại</th>
               <th>Thời hạn / Số lượt</th>
               <th style="text-align: right;">Giá niêm yết</th>
-              <th>Quyền lợi cấu trúc</th>
+              <th>Tóm tắt quyền lợi</th>
               <th>Trạng thái</th>
               <th style="text-align: right; white-space: nowrap;">Thao tác</th>
             </tr>
