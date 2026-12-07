@@ -1626,7 +1626,7 @@ function validateAndNormalizePackageInput(payload = {}) {
     throw createFieldError(400, 'sessionCount', 'Gói Huấn luyện Cá nhân (PT) phải có số buổi tập lớn hơn 0!', 'INVALID_SESSIONS');
   }
   if (category === 'ADDON' && unitType === 'CREDITS' && (!credRaw || isNaN(credRaw) || credRaw <= 0)) {
-    throw createFieldError(400, 'totalCredits', 'Gói dịch vụ tính theo lượt (CREDITS) phải có số lượt sử dụng lớn hơn 0!', 'INVALID_CREDITS');
+    throw createFieldError(400, 'totalCredits', 'Gói dịch vụ theo lượt phải có số lượt sử dụng lớn hơn 0.', 'INVALID_CREDITS');
   }
 
   const finalDurationDays = category === 'PT'
@@ -3967,8 +3967,16 @@ async function createHandoverTx(payload) {
   }
 }
 
-// Đây là code để xử lý nâng hạng thẻ hội viên an toàn sổ sách (Audit-safe) trong giao dịch MySQL
-// Cách code hoạt động: Khóa hợp đồng gốc FOR UPDATE, kiểm tra bậc tier_level gói đích > gói hiện tại, áp dụng tự động Kịch bản A (> 5 ngày: khấu trừ theo ngày còn lại) hoặc Kịch bản B (<= 5 ngày: gia hạn nâng hạng), chuyển hợp đồng cũ sang UPGRADED không ghi đè lịch sử, tạo hợp đồng mới có parent_contract_id và chỉ ghi đúng net_payable_amount vào cash_transactions
+// Đây là code để xử lý làm tròn số tiền khấu trừ và tiền đóng thêm về bội số 1.000 đồng
+// Cách code hoạt động: Dùng công thức Math.round(giaTri / 1000) * 1000 để đảm bảo mọi khoản khấu trừ, chênh lệch và phiếu thu sổ quỹ đều chẵn nghìn đồng
+function roundToThousandVnd(amount) {
+  const num = Number(amount) || 0;
+  if (!Number.isFinite(num) || num <= 0) return 0;
+  return Math.round(num / 1000) * 1000;
+}
+
+// Đây là code để xử lý nâng hạng thẻ hội viên an toàn sổ sách trong giao dịch MySQL
+// Cách code hoạt động: Khóa hợp đồng gốc FOR UPDATE, kiểm tra hạng gói đích cao hơn gói hiện tại, áp dụng nâng hạng giữa kỳ (> 5 ngày: khấu trừ theo ngày còn lại đã làm tròn 1.000 đ) hoặc gia hạn nâng hạng (<= 5 ngày), cập nhật hợp đồng cũ sang đã nâng hạng, tạo hợp đồng mới và ghi đúng số tiền đóng thêm vào cash_transactions
 async function upgradeContractTierTx(contractId, payload = {}, currentUser = null) {
   const targetPackageId = String(payload.targetPackageId || payload.packageId || '').trim();
   const requestedMode = String(payload.mode || 'AUTO').trim().toUpperCase();
@@ -4026,7 +4034,7 @@ async function upgradeContractTierTx(contractId, payload = {}, currentUser = nul
         throw createFieldError(
           400,
           'targetPackageId',
-          `Không thể nâng hạng sang gói có cấp bậc thấp hơn hoặc bằng gói hiện tại (Hạng ${oldTier} -> Hạng ${newTier}). Vui lòng chọn hạng thẻ cao hơn!`
+          `Vui lòng chọn gói nâng hạng có cấp bậc cao hơn hạng thẻ hiện tại (hiện tại là Cấp ${oldTier}).`
         );
       }
 
@@ -4065,14 +4073,15 @@ async function upgradeContractTierTx(contractId, payload = {}, currentUser = nul
 
       const effectiveMode = (oldStatusUpper === 'ACTIVE' && remainingDays > 5) ? 'MID_TERM' : 'RENEW_END';
       const oldPaid = Number(oldContract.paid_amount || oldContract.total_price || 0);
-      const newPrice = Math.round(Number(newPkg.price || 0));
+      const newPrice = roundToThousandVnd(newPkg.price || 0);
 
       let upgradeCreditAmount = 0;
       let netPayableAmount = newPrice;
       let newStartDt = new Date(todayMid.getTime());
 
       if (effectiveMode === 'MID_TERM') {
-        upgradeCreditAmount = Math.round((oldPaid * remainingDays) / totalDays);
+        const rawRemainingValue = (oldPaid * remainingDays) / totalDays;
+        upgradeCreditAmount = roundToThousandVnd(rawRemainingValue);
         netPayableAmount = Math.max(0, newPrice - upgradeCreditAmount);
       } else {
         upgradeCreditAmount = 0;

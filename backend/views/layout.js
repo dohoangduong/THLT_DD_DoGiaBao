@@ -99,6 +99,8 @@ function renderShiftHeader(user, isStaff, activeShift = 'morning') {
 
 // Đây là code để hiển thị / xử lý khung giao diện gốc (Master Layout), đồng bộ tổng chi nhánh trên Header, lớp phủ ConfirmModal (#gsConfirmModal), phạm vi phân trang bảng dữ liệu và chuyển ca trên Header giữ nguyên bộ lọc branch/date của trang Giao ca
 // Cách code hoạt động: Tiếp nhận branchCount trực tiếp từ MySQL để đồng bộ chuỗi "Toàn bộ hệ thống (X chi nhánh)" trên Header, nâng z-index #gsConfirmModal lên 1250 để đè lên modal chi tiết, đồng thời cập nhật setWorkingShift giữ nguyên query param branch và date khi chuyển ca ở /project/handover
+// Đây là code để kết xuất Master Layout, thanh Sidebar/Header phân quyền và bộ phân trang bảng dữ liệu (tránh đúp phân trang với bảng dùng phân trang động riêng như #packageTable và #contractTable)
+// Cách code hoạt động: Render khung HTML Clean Light Mode, gắn script chuyển ca trực và chỉ chạy initTablePagination cho các bảng tĩnh không khai báo data-custom-pagination="true"
 function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboard', breadcrumb = 'Tổng quan', subtitle = '', headerActions = '', content = '', modals = '', scripts = '', currentUser = null, activeShift = 'morning', branchCount = null }) {
   // Cấu hình tài khoản mặc định (Admin) nếu chưa truyền currentUser
   const defaultUser = {
@@ -2004,7 +2006,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     
     function initTablePagination(tableSelector, rowsPerPage = 5, label = '') {
       const table = typeof tableSelector === 'string' ? document.querySelector(tableSelector) : tableSelector;
-      if (!table) return;
+      if (!table || table.getAttribute('data-custom-pagination') === 'true') return;
 
       const tbody = table.querySelector('tbody');
       if (!tbody) return;
@@ -2186,8 +2188,6 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     function initAllTablePaginations() {
       const mapping = [
         { selector: '#userTable', rows: 5, label: 'hội viên' },
-        { selector: '#packageTable, #pkgTable', rows: 5, label: 'gói tập' },
-        { selector: '#contractTable', rows: 5, label: 'hợp đồng' },
         { selector: '#voucherTable', rows: 5, label: 'mã ưu đãi' },
         { selector: '#branchTable', rows: 5, label: 'chi nhánh' },
         { selector: '#classTable', rows: 5, label: 'lớp học' },
