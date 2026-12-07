@@ -26,8 +26,8 @@ function normalizeClassesForView(classes = []) {
   }));
 }
 
-// Đây là code để render trang Quản lý Lớp học & Đặt lịch hoàn chỉnh kết hợp Bảng lưới Thời khóa biểu tuần và Bảng Lịch hẹn hội viên
-// Cách code hoạt động: Tính tổng số buổi thực tế từ class_schedules, đồng bộ số chi nhánh lên Header/Filter, cấu hình bố cục không cuộn lồng nhau, gán phân trang riêng từng bảng và áp dụng giao diện Clean Light Mode hoàn toàn không pastel/emoji
+// Đây là code để render trang Quản lý Lớp học & Đặt lịch (/project/classes) với lưới lịch tuần phân biệt ngày quá khứ/hôm nay, chỉ báo giờ 06:00-22:00 và tự thu gọn 10:00-16:30 khi trống
+// Cách code hoạt động: Tính toán dữ liệu lớp học từ MySQL, phân trạng thái ngày theo YYYY-MM-DD, chặn kéo thả vào ngày quá khứ, ẩn vạch chỉ giờ ngoài 06:00-22:00 và mặc định thu gọn khung thấp điểm 10:00-16:30
 function renderClassPage(classes = [], bookings = [], branches = [], currentUser = null) {
   const isStaff = Boolean(currentUser && currentUser.role && currentUser.role.startsWith('STAFF_'));
   const normalizedClasses = normalizeClassesForView(classes);
@@ -57,6 +57,8 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
   const totalMaxInit = normalizedClasses.reduce((s, c) => s + c.maxSlots, 0);
   const avgPctInit = totalMaxInit > 0 ? Math.round((totalCurInit / totalMaxInit) * 100) : 0;
 
+  // Đây là code để định nghĩa giao diện CSS Clean Light Mode và cấu trúc HTML cho lưới lịch tuần, bảng danh sách và lịch hẹn trên /project/classes
+  // Cách code hoạt động: Tô nền xanh #EBF5FF/#F5FAFF cho cột Hôm nay, nền đỏ nhạt #FEF2F2/#FFF5F5 và làm mờ thẻ lớp (opacity 0.72) ở cột ngày đã qua, đồng thời tạo lớp phủ cảnh báo chặn thả lịch quá khứ
   const content = `
     <style>
       .admin-main {
@@ -313,14 +315,16 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-day-header-cell {
         padding: 7px 4px;
+        border-top: 1px solid transparent;
         border-right: 1px solid #F1F5F9;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: 1px;
+        gap: 2px;
         background: #FFFFFF;
         min-width: 0;
+        box-sizing: border-box;
       }
 
       .tt-day-header-cell:last-child {
@@ -329,12 +333,22 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-day-header-cell.is-today {
         background: #EBF5FF;
-        box-shadow: inset 0 -2px 0 #0088FF;
+        border-top: 3px solid #0088FF;
+        border-left: 1px solid #BFDBFE;
+        border-right: 1px solid #BFDBFE;
+        box-shadow: none;
+      }
+
+      .tt-day-header-cell.is-past {
+        background: #FEF2F2;
+        border-top: 1px solid #FCA5A5;
       }
 
       .tt-day-name-row {
         display: flex;
         align-items: center;
+        justify-content: center;
+        flex-wrap: wrap;
         gap: 5px;
         font-size: 12px;
         font-weight: 700;
@@ -342,15 +356,26 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
       }
 
       .tt-day-header-cell.is-today .tt-day-name-row {
-        color: #0088FF;
+        color: #0066CC;
+        font-weight: 700;
       }
 
-      .tt-today-dot {
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
+      .tt-day-header-cell.is-past .tt-day-name-row {
+        color: #B91C1C;
+      }
+
+      .tt-today-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
         background: #0088FF;
-        display: inline-block;
+        color: #FFFFFF;
+        border-radius: 4px;
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1.25;
+        padding: 1px 5px;
+        white-space: nowrap;
       }
 
       .tt-day-date-sub {
@@ -358,6 +383,16 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         font-weight: 500;
         color: #64748B;
         font-variant-numeric: tabular-nums;
+      }
+
+      .tt-day-header-cell.is-today .tt-day-date-sub {
+        color: #0066CC;
+        font-weight: 700;
+      }
+
+      .tt-day-header-cell.is-past .tt-day-date-sub {
+        color: #B91C1C;
+        font-weight: 600;
       }
 
       .tt-grid-body {
@@ -422,6 +457,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         border-right: 1px solid #F1F5F9;
         background: #FFFFFF;
         min-width: 0;
+        box-sizing: border-box;
       }
 
       .tt-day-col:last-child {
@@ -429,7 +465,21 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
       }
 
       .tt-day-col.is-today-col {
-        background: rgba(235, 245, 255, 0.35);
+        background: #F5FAFF;
+        border-left: 1px solid #BFDBFE;
+        border-right: 1px solid #BFDBFE;
+      }
+
+      .tt-day-col.is-past-col {
+        background: #FFF5F5;
+      }
+
+      .tt-day-col.is-past-col .tt-session-card:not(.is-dragging) {
+        opacity: 0.72;
+      }
+
+      .tt-day-col.is-past-col .tt-session-card:not(.is-dragging):hover {
+        opacity: 0.88;
       }
 
       .tt-slot-cell {
@@ -450,7 +500,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
       }
 
       .tt-slot-cell.is-active-shift {
-        background: rgba(0, 136, 255, 0.025);
+        background: transparent;
       }
 
       .tt-slot-cell.is-collapsed-band {
@@ -559,6 +609,16 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         font-variant-numeric: tabular-nums;
         text-align: center;
         border: 1px solid #BAE6FD;
+      }
+
+      .tt-drop-preview.is-blocked-past {
+        background: #FEF2F2;
+        border-color: #FCA5A5;
+      }
+
+      .tt-drop-preview.is-blocked-past .tt-drop-preview-label {
+        color: #B91C1C;
+        border-color: #FECACA;
       }
 
       .tt-session-card {
@@ -984,11 +1044,11 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         </div>
 
         <div class="tt-actions-row">
-          <button type="button" id="ttBtnCollapseOffPeak" class="tt-offpeak-collapse-btn" onclick="toggleOffPeakBand(false)">
-            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="18 15 12 9 6 15"></polyline>
+          <button type="button" id="ttBtnCollapseOffPeak" class="tt-offpeak-collapse-btn" onclick="toggleOffPeakBand()">
+            <svg id="ttBtnCollapseOffPeakIcon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="6 9 12 15 18 9"></polyline>
             </svg>
-            Thu gọn 10:00 - 16:30
+            <span id="ttBtnCollapseOffPeakText">Mở rộng 10:00 - 16:30</span>
           </button>
 
           <div class="tt-segmented" id="ttViewSegment">
@@ -1318,6 +1378,8 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
     </div>
   `;
 
+  // Đây là code để điều phối tương tác client cho lưới lịch tuần: so sánh ngày YYYY-MM-DD, ẩn vạch chỉ giờ ngoài 06:00-22:00, mặc định thu gọn 10:00-16:30 khi trống và chặn kéo thả sang ngày đã qua
+  // Cách code hoạt động: Tạo bản đồ ngày thực tế getCurrentWeekMeta(), kiểm tra OFF_PEAK_END_MIN = 990 (16:30), giới hạn computeCurrentTimeLineTop() trong 06:00-22:00 và kiểm tra data-day-state trước khi gọi API cập nhật MySQL
   const scripts = `
     <script>
       (function() {
@@ -1328,7 +1390,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         const SLOT_HEIGHT = 28;
         const COLLAPSED_BAND_HEIGHT = 30;
         const OFF_PEAK_START_MIN = 600;
-        const OFF_PEAK_END_MIN = 1020;
+        const OFF_PEAK_END_MIN = 990;
         const DAYS_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
         const DAY_LABELS = {
           mon: 'Thứ 2',
@@ -1370,21 +1432,44 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
             .replace(/'/g, '&#39;');
         }
 
-        function getTodayDayKey() {
-          const jsDay = new Date().getDay();
+        function formatLocalIsoDate(dateObj) {
+          const d = dateObj instanceof Date ? dateObj : new Date();
+          return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+        }
+
+        function getTodayDayKey(refDate) {
+          const jsDay = (refDate instanceof Date ? refDate : new Date()).getDay();
           return jsDay === 0 ? 'sun' : DAYS_ORDER[jsDay - 1];
         }
 
-        function getCurrentWeekDates() {
-          const now = new Date();
+        function getCurrentWeekMeta(refDate) {
+          const now = refDate instanceof Date ? refDate : new Date();
+          const todayIso = formatLocalIsoDate(now);
           const dayIdx = now.getDay() === 0 ? 6 : now.getDay() - 1;
-          const monday = new Date(now);
-          monday.setDate(now.getDate() - dayIdx);
-          const map = {};
+          const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx);
+          const byDay = {};
           DAYS_ORDER.forEach((d, idx) => {
-            const cur = new Date(monday);
-            cur.setDate(monday.getDate() + idx);
-            map[d] = pad2(cur.getDate()) + '/' + pad2(cur.getMonth() + 1);
+            const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+            const isoDate = formatLocalIsoDate(cur);
+            const displayDate = pad2(cur.getDate()) + '/' + pad2(cur.getMonth() + 1);
+            const state = isoDate < todayIso ? 'past' : (isoDate === todayIso ? 'today' : 'future');
+            byDay[d] = {
+              isoDate,
+              displayDate,
+              state,
+              isPast: state === 'past',
+              isToday: state === 'today',
+              isFuture: state === 'future'
+            };
+          });
+          return { todayIso, byDay };
+        }
+
+        function getCurrentWeekDates() {
+          const meta = getCurrentWeekMeta(new Date());
+          const map = {};
+          DAYS_ORDER.forEach((d) => {
+            map[d] = meta.byDay[d].displayDate;
           });
           return map;
         }
@@ -1413,7 +1498,11 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         }
 
         function toggleOffPeakBand(expanded) {
-          offPeakExpanded = Boolean(expanded);
+          if (typeof expanded === 'boolean') {
+            offPeakExpanded = expanded;
+          } else {
+            offPeakExpanded = !offPeakExpanded;
+          }
           renderTimetableGrid();
         }
         window.toggleOffPeakBand = toggleOffPeakBand;
@@ -1427,8 +1516,18 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
           const collapseBtn = document.getElementById('ttBtnCollapseOffPeak');
           if (collapseBtn) {
-            const showCollapseControl = (mode === 'day' || mode === 'extended') && !hasOffPeak && offPeakExpanded;
-            collapseBtn.style.display = showCollapseControl ? 'inline-flex' : 'none';
+            const showToggleControl = activeViewMode === 'grid' && (mode === 'day' || mode === 'extended') && !hasOffPeak;
+            collapseBtn.style.display = showToggleControl ? 'inline-flex' : 'none';
+            const txtEl = document.getElementById('ttBtnCollapseOffPeakText');
+            const iconEl = document.getElementById('ttBtnCollapseOffPeakIcon');
+            if (txtEl) {
+              txtEl.innerText = offPeakExpanded ? 'Thu gọn 10:00 - 16:30' : 'Mở rộng 10:00 - 16:30';
+            }
+            if (iconEl) {
+              iconEl.innerHTML = offPeakExpanded
+                ? '<polyline points="18 15 12 9 6 15"></polyline>'
+                : '<polyline points="6 9 12 15 18 9"></polyline>';
+            }
           }
 
           const pushRange = (startMin, endMin) => {
@@ -1614,6 +1713,23 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           return slots.find((s) => s.type === 'slot' && s.slotMin === floored) || null;
         }
 
+        function computeCurrentTimeLineTop(slots, refDate) {
+          const d = refDate instanceof Date ? refDate : new Date();
+          const nowTotalMin = d.getHours() * 60 + d.getMinutes();
+          if (nowTotalMin < 360 || nowTotalMin >= 1320) {
+            return null;
+          }
+          const nowSlot = findSlotForMinute(slots, nowTotalMin);
+          if (nowSlot) {
+            return nowSlot.top + ((nowTotalMin - nowSlot.slotMin) / 30) * nowSlot.height;
+          }
+          const collapsed = slots.find((s) => s.type === 'collapsed' && nowTotalMin >= s.slotMin && nowTotalMin < s.endMin);
+          if (collapsed && collapsed.endMin > collapsed.slotMin) {
+            return collapsed.top + ((nowTotalMin - collapsed.slotMin) / (collapsed.endMin - collapsed.slotMin)) * collapsed.height;
+          }
+          return null;
+        }
+
         function renderTimetableGrid(revertScheduleId = null) {
           const headersEl = document.getElementById('ttDayHeaders');
           const bodyEl = document.getElementById('ttGridBody');
@@ -1623,16 +1739,18 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           const filteredClasses = getFilteredClasses();
           updateSummaryMetrics(filteredClasses);
 
-          const todayKey = getTodayDayKey();
-          const weekDates = getCurrentWeekDates();
+          const nowRef = new Date();
+          const weekMeta = getCurrentWeekMeta(nowRef);
           const slots = getVisibleSlots(filteredClasses);
 
           headersEl.innerHTML = '<div class="tt-corner-cell">Khung giờ</div>' +
             DAYS_ORDER.map((d) => {
-              const isToday = d === todayKey;
-              return '<div class="tt-day-header-cell ' + (isToday ? 'is-today' : '') + '" data-day="' + d + '">' +
-                '<div class="tt-day-name-row">' + (isToday ? '<span class="tt-today-dot"></span>' : '') + DAY_LABELS[d] + '</div>' +
-                '<div class="tt-day-date-sub">' + (weekDates[d] || '') + '</div>' +
+              const meta = weekMeta.byDay[d];
+              const stateCls = meta.isToday ? 'is-today' : (meta.isPast ? 'is-past' : '');
+              const badgeHtml = meta.isToday ? '<span class="tt-today-badge">Hôm nay</span>' : '';
+              return '<div class="tt-day-header-cell ' + stateCls + '" data-day="' + d + '" data-iso-date="' + meta.isoDate + '" data-day-state="' + meta.state + '">' +
+                '<div class="tt-day-name-row"><span>' + DAY_LABELS[d] + '</span>' + badgeHtml + '</div>' +
+                '<div class="tt-day-date-sub">' + meta.displayDate + '</div>' +
               '</div>';
             }).join('');
 
@@ -1674,13 +1792,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
             });
           });
 
-          const now = new Date();
-          const nowTotalMin = now.getHours() * 60 + now.getMinutes();
-          const nowSlot = findSlotForMinute(slots, nowTotalMin);
-          let currentTimeLineTop = null;
-          if (nowSlot) {
-            currentTimeLineTop = nowSlot.top + ((nowTotalMin % 30) / 30) * nowSlot.height;
-          }
+          const currentTimeLineTop = computeCurrentTimeLineTop(slots, nowRef);
 
           const collapsedSlot = slots.find((s) => s.type === 'collapsed');
           const offPeakOverlayHtml = collapsedSlot
@@ -1688,12 +1800,13 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                 '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">' +
                   '<polyline points="6 9 12 15 18 9"></polyline>' +
                 '</svg>' +
-                '<span>Khung giờ thấp điểm 10:00 - 16:30 trống lịch — Bấm để mở rộng</span>' +
+                '<span>Khung giờ thấp điểm 10:00 - 16:30 (Không có lớp) - Bấm để mở rộng</span>' +
               '</button>'
             : '';
 
           const colsHtml = DAYS_ORDER.map((dayKey) => {
-            const isToday = dayKey === todayKey;
+            const meta = weekMeta.byDay[dayKey];
+            const colStateCls = meta.isToday ? 'is-today-col' : (meta.isPast ? 'is-past-col' : '');
             const slotRowsHtml = slots.map((s) => {
               if (s.type === 'collapsed') {
                 return '<div class="tt-slot-cell is-collapsed-band"></div>';
@@ -1766,11 +1879,11 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
               '</div>';
             }).join('');
 
-            const timeLineHtml = (isToday && currentTimeLineTop !== null)
+            const timeLineHtml = (meta.isToday && currentTimeLineTop !== null)
               ? '<div class="tt-current-time-line" style="top: ' + Math.round(currentTimeLineTop) + 'px;"><span class="tt-current-time-dot"></span></div>'
               : '';
 
-            return '<div class="tt-day-col ' + (isToday ? 'is-today-col' : '') + '" data-day="' + dayKey + '">' +
+            return '<div class="tt-day-col ' + colStateCls + '" data-day="' + dayKey + '" data-iso-date="' + meta.isoDate + '" data-display-date="' + meta.displayDate + '" data-day-state="' + meta.state + '">' +
               slotRowsHtml + timeLineHtml + cardsHtml +
             '</div>';
           }).join('');
@@ -1826,8 +1939,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           activeViewMode = mode === 'list' ? 'list' : 'grid';
           const gridEl = document.getElementById('timetableGridView');
           const listEl = document.getElementById('classListSection');
+          const collapseBtn = document.getElementById('ttBtnCollapseOffPeak');
           if (gridEl) gridEl.style.display = activeViewMode === 'grid' ? 'block' : 'none';
           if (listEl) listEl.style.display = activeViewMode === 'list' ? 'block' : 'none';
+          if (collapseBtn && activeViewMode === 'list') collapseBtn.style.display = 'none';
           document.querySelectorAll('#ttViewSegment .tt-seg-btn').forEach((btn) => {
             btn.classList.toggle('is-active', btn.getAttribute('data-view') === activeViewMode);
           });
@@ -2057,7 +2172,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                   const deltaY = moveEvt.clientY - startY;
                   const deltaSlots = Math.round(deltaY / SLOT_HEIGHT);
                   const nextDur = Math.max(30, origDur + deltaSlots * 30);
-                  const maxAllowedEnd = startMin < 1440 ? 1440 : 360;
+                  const hasCollapsedNow = slots.some((s) => s.type === 'collapsed');
+                  const maxAllowedEnd = (hasCollapsedNow && startMin < OFF_PEAK_START_MIN)
+                    ? OFF_PEAK_START_MIN
+                    : (startMin < 1440 ? 1440 : 360);
                   let nextEndMin = Math.min(maxAllowedEnd, startMin + nextDur);
                   if (nextEndMin - startMin < 30) nextEndMin = startMin + 30;
                   const nextEndStr = minutesToHHMM(nextEndMin);
@@ -2102,16 +2220,25 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
             colEl.addEventListener('dragover', (e) => {
               if (!dragContext) return;
               e.preventDefault();
-              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
               const targetDay = colEl.getAttribute('data-day');
+              const targetIso = colEl.getAttribute('data-iso-date') || '';
+              const targetDisp = colEl.getAttribute('data-display-date') || '';
+              const dayState = colEl.getAttribute('data-day-state') || '';
+              const isPastCol = dayState === 'past' || (targetIso && targetIso < formatLocalIsoDate(new Date()));
+              if (e.dataTransfer) e.dataTransfer.dropEffect = isPastCol ? 'none' : 'move';
               const calc = computeTargetSlotFromDrop(colEl, e.clientY, slots, dragContext);
 
               clearDropPreviews();
               const preview = document.createElement('div');
-              preview.className = 'tt-drop-preview';
+              preview.className = 'tt-drop-preview' + (isPastCol ? ' is-blocked-past' : '');
               preview.style.top = calc.topPx + 'px';
               preview.style.height = Math.max(24, Math.round(calc.durSlots * SLOT_HEIGHT) - 4) + 'px';
-              preview.innerHTML = '<span class="tt-drop-preview-label">Chuyển tới: ' + (DAY_LABELS[targetDay] || targetDay) + ' &bull; ' + calc.startTime + ' - ' + calc.endTime + '</span>';
+              if (isPastCol) {
+                const dayText = (DAY_LABELS[targetDay] || targetDay) + (targetDisp ? ' ' + targetDisp : '');
+                preview.innerHTML = '<span class="tt-drop-preview-label">Không thể xếp vào ngày đã qua (' + escapeHtml(dayText) + ')</span>';
+              } else {
+                preview.innerHTML = '<span class="tt-drop-preview-label">Chuyển tới: ' + (DAY_LABELS[targetDay] || targetDay) + ' &bull; ' + calc.startTime + ' - ' + calc.endTime + '</span>';
+              }
               colEl.appendChild(preview);
             });
 
@@ -2120,9 +2247,23 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
               e.preventDefault();
               clearDropPreviews();
               const targetDay = colEl.getAttribute('data-day');
-              const calc = computeTargetSlotFromDrop(colEl, e.clientY, slots, dragContext);
+              const targetIso = colEl.getAttribute('data-iso-date') || '';
+              const targetDisp = colEl.getAttribute('data-display-date') || '';
+              const targetState = colEl.getAttribute('data-day-state') || '';
+              const todayIsoNow = formatLocalIsoDate(new Date());
               const ctx = dragContext;
               dragContext = null;
+
+              if (targetState === 'past' || (targetIso && targetIso < todayIsoNow)) {
+                const dayText = (DAY_LABELS[targetDay] || targetDay) + (targetDisp ? ' ' + targetDisp : '');
+                const pastErrMsg = 'Không thể dời buổi học sang ngày đã qua (' + dayText + '). Vui lòng chọn hôm nay hoặc ngày sắp tới.';
+                renderTimetableGrid(ctx.scheduleId);
+                showTimetableAlert(pastErrMsg);
+                showToast(pastErrMsg, 'error');
+                return;
+              }
+
+              const calc = computeTargetSlotFromDrop(colEl, e.clientY, slots, ctx);
 
               if (targetDay === ctx.origDay && calc.startTime === ctx.origStart && calc.endTime === ctx.origEnd) {
                 return;
