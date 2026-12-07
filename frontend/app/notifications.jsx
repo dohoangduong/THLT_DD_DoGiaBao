@@ -193,7 +193,7 @@ export default function NotificationsScreen() {
             }]}>{item.dateGroup}</Text><View style={[styles.notificationCard, {
               backgroundColor: isDarkMode ? colors.cardBg : '#FFFFFF',
               borderColor: isDarkMode ? colors.cardBorder : 'rgba(0, 0, 0, 0.04)'
-            }]}><View style={styles.cardTopRow}><Image source={require("../img/Logo_Transparent.png")} style={[styles.cardSmallLogo, isDarkMode && {
+            }]}><View style={styles.cardTopRow}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.cardSmallLogo, isDarkMode && {
                   filter: 'drop-shadow(0 1px 3px rgba(0, 136, 255, 0.4))'
                 }]} resizeMode="contain" /><Text style={[styles.cardTimeText, {
                   color: isDarkMode ? colors.textPrimary : '#1F2937'
@@ -207,7 +207,7 @@ export default function NotificationsScreen() {
       }]} pointerEvents="none" /><View style={styles.floatingNavWrapper}><View style={[styles.floatingNavBar, {
           backgroundColor: colors.navBg,
           borderColor: colors.navBorder
-        }]}><ScalePressable style={styles.navItem} onPress={() => router.replace('/home')} activeOpacity={0.7}><View style={styles.navIconContainer}><Image source={require("../img/Logo_Transparent.png")} style={[styles.navLogoImage, activeTab === 'home' ? isDarkMode ? styles.navLogoImageActiveDark : styles.navLogoImageActiveLight : isDarkMode ? styles.navLogoImageInactiveDark : styles.navLogoImageInactiveLight]} resizeMode="contain" /></View><Text style={[styles.navItemText, {
+        }]}><ScalePressable style={styles.navItem} onPress={() => router.replace('/home')} activeOpacity={0.7}><View style={styles.navIconContainer}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.navLogoImage, activeTab === 'home' ? isDarkMode ? styles.navLogoImageActiveDark : styles.navLogoImageActiveLight : isDarkMode ? styles.navLogoImageInactiveDark : styles.navLogoImageInactiveLight]} resizeMode="contain" /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }, activeTab === 'home' && styles.navItemTextActive]}>{t('navHome')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/contract')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'contract' ? 'document-text' : 'document-text-outline'} size={23} color={activeTab === 'contract' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'

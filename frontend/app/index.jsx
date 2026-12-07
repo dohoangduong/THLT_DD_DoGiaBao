@@ -56,7 +56,7 @@ export default function SplashScreen() {
         transform: [{
           scale: scaleAnim
         }]
-      }]}><Image source={require("../img/Logo_White.png")} style={styles.logoImage} resizeMode="contain" /><ActivityIndicator size="small" color="#FFFFFF" style={styles.loadingSpinner} /><Text style={styles.loadingStatusText}>{isLoggedIn ? 'Đang đăng nhập...' : 'Đang khởi tạo...'}</Text><Text style={styles.brandSubtitle}>HEALTH & FITNESS CLUB</Text></Animated.View></View>
+      }]}><Image source={require("../assets/images/Logo_White.png")} style={styles.logoImage} resizeMode="contain" /><ActivityIndicator size="small" color="#FFFFFF" style={styles.loadingSpinner} /><Text style={styles.loadingStatusText}>{isLoggedIn ? 'Đang đăng nhập...' : 'Đang khởi tạo...'}</Text><Text style={styles.brandSubtitle}>HEALTH & FITNESS CLUB</Text></Animated.View></View>
   );
 }
 

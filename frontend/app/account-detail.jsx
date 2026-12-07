@@ -87,7 +87,7 @@ export default function AccountDetailScreen() {
               borderColor: isDarkMode ? '#334155' : '#E5E7EB'
             }]}>{userProfile?.avatar || userProfile?.avatarUri ? <Image source={{
                 uri: userProfile.avatar || userProfile.avatarUri
-              }} style={styles.largeAvatarImage} resizeMode="cover" /> : <Image source={require("../img/Logo_Transparent.png")} style={[styles.largeAvatarLogo, isDarkMode && {
+              }} style={styles.largeAvatarImage} resizeMode="cover" /> : <Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.largeAvatarLogo, isDarkMode && {
                 filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.45))'
               }]} resizeMode="contain" />}</View><TouchableOpacity style={styles.updatePillBtn} activeOpacity={0.8} onPress={handleGoToUpdate}><Ionicons name="create-outline" size={14} color="#FFFFFF" style={styles.updatePillIcon} /><Text style={styles.updatePillText}>{t('updateInfoBtn') || 'Cập nhật thông tin'}</Text></TouchableOpacity></View><View style={styles.profileMetaColumn}><Text style={[styles.profileMetaName, {
               color: colors.textPrimary

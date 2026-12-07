@@ -326,7 +326,7 @@ export default function OrderConfirmationScreen() {
         }]}><View style={styles.packageSummaryTopRow}><View style={[styles.packageLogoBox, {
               backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
               borderColor: isDarkMode ? '#334155' : '#E2E8F0'
-            }]}><Image source={require("../img/Logo_Transparent.png")} style={[styles.packageLogoImage, isDarkMode && {
+            }]}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.packageLogoImage, isDarkMode && {
                 filter: 'drop-shadow(0 2px 6px rgba(0, 136, 255, 0.35))'
               }]} resizeMode="contain" /></View><View style={styles.packageDetailsCol}><Text style={[styles.packageNameText, {
                 color: isDarkMode ? '#F8FAFC' : '#0F172A'
@@ -378,7 +378,7 @@ export default function OrderConfirmationScreen() {
           }]}>{t('paymentMethodLabel')}</Text><TouchableOpacity style={[styles.selectorBox, {
             backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
             borderColor: isDarkMode ? '#334155' : '#E2E8F0'
-          }]} activeOpacity={0.7} onPress={() => setShowPaymentSheet(true)}><Image source={require("../img/Logo_Transparent.png")} style={[styles.smallLogoIcon, isDarkMode && {
+          }]} activeOpacity={0.7} onPress={() => setShowPaymentSheet(true)}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.smallLogoIcon, isDarkMode && {
               filter: 'drop-shadow(0 1px 4px rgba(0, 136, 255, 0.35))'
             }]} resizeMode="contain" /><Text style={[styles.selectorBoxText, {
               color: isDarkMode ? '#F8FAFC' : '#0F172A'
@@ -513,7 +513,7 @@ export default function OrderConfirmationScreen() {
             }]}>{t('selectPaymentMethod')}</Text><TouchableOpacity style={styles.paymentOptionRow} activeOpacity={0.7} onPress={() => {
               setPaymentMethod('Thanh toán tại phòng tập');
               setShowPaymentSheet(false);
-            }}><Image source={require("../img/Logo_Transparent.png")} style={[styles.smallLogoIcon, isDarkMode && {
+            }}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.smallLogoIcon, isDarkMode && {
                 filter: 'drop-shadow(0 1px 4px rgba(0, 136, 255, 0.35))'
               }]} resizeMode="contain" /><Text style={[styles.paymentOptionText, {
                 color: paymentMethod === 'Thanh toán tại phòng tập' ? '#0088FF' : isDarkMode ? '#F8FAFC' : '#0F172A'
@@ -523,7 +523,7 @@ export default function OrderConfirmationScreen() {
               }]}>{t('payAtGym')}</Text></TouchableOpacity><TouchableOpacity style={styles.paymentOptionRow} activeOpacity={0.7} onPress={() => {
               setPaymentMethod('Chuyển khoản QR');
               setShowPaymentSheet(false);
-            }}><Image source={require("../img/Logo_Transparent.png")} style={[styles.smallLogoIcon, isDarkMode && {
+            }}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.smallLogoIcon, isDarkMode && {
                 filter: 'drop-shadow(0 1px 4px rgba(0, 136, 255, 0.35))'
               }]} resizeMode="contain" /><Text style={[styles.paymentOptionText, {
                 color: paymentMethod === 'Chuyển khoản QR' ? '#0088FF' : isDarkMode ? '#F8FAFC' : '#0F172A'

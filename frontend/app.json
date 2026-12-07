@@ -4,7 +4,7 @@
     "slug": "gays-station",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./img/Logo_Transparent.png",
+    "icon": "./assets/images/Logo_Transparent.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true
@@ -20,7 +20,7 @@
     "web": {
       "name": "Gays Station Fitness",
       "shortName": "Gays Station",
-      "favicon": "./img/Logo_Transparent.png",
+      "favicon": "./assets/images/Logo_Transparent.png",
       "bundler": "metro"
     },
     "plugins": [
