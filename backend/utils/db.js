@@ -7,7 +7,9 @@ const {
   isMysqlConnectionError,
   hashPasswordDeterministic,
   hashPasswordRandom,
-  verifyPasswordHash
+  hashPasswordBcrypt,
+  verifyPasswordHash,
+  verifyPasswordHashAsync
 } = require('../config/mysql');
 const {
   toSqlDate,
@@ -570,6 +572,7 @@ function normalizeMemberPhone(rawPhone) {
 }
 
 const SQL_NORMALIZED_PHONE_EXPR = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(phone_number, ' ', ''), '.', ''), '-', ''), '(', ''), ')', '')";
+const SQL_NORMALIZED_SECONDARY_PHONE_EXPR = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(secondary_phone, ''), ' ', ''), '.', ''), '-', ''), '(', ''), ')', '')";
 
 // Đây là code để tạo danh sách biến thể số điện thoại phục vụ so khớp chính xác trong MySQL
 // Cách code hoạt động: Tạo mảng [0xxxxxxxxx, +84xxxxxxxxx] từ số đã chuẩn hóa để truy vấn IN (?, ?) không phân biệt cách nhập
@@ -1354,8 +1357,8 @@ async function activateMemberAppAccountTx(payload) {
       }
 
       const [phoneRows] = await conn.query(
-        `SELECT * FROM members WHERE ${SQL_NORMALIZED_PHONE_EXPR} IN (?, ?) LIMIT 5`,
-        buildPhoneMatchCandidates(cleanPhone)
+        `SELECT * FROM members WHERE (${SQL_NORMALIZED_PHONE_EXPR} IN (?, ?) OR ${SQL_NORMALIZED_SECONDARY_PHONE_EXPR} IN (?, ?)) LIMIT 5`,
+        [...buildPhoneMatchCandidates(cleanPhone), ...buildPhoneMatchCandidates(cleanPhone)]
       );
 
       if (phoneRows.length === 0) {
@@ -1429,7 +1432,7 @@ async function activateMemberAppAccountTx(payload) {
         }
       }
 
-      const passwordHash = hashPasswordRandom(password);
+      const passwordHash = await hashPasswordBcrypt(password);
       const finalEmail = cleanEmail || (matchedMember.email ? String(matchedMember.email).trim() : '');
       const finalGender = normalizedGender || matchedMember.gender;
 
@@ -1472,12 +1475,14 @@ async function activateMemberAppAccountTx(payload) {
   }
 }
 
-// Đây là code để xác thực đăng nhập hội viên qua MySQL (SĐT hoặc Email và mật khẩu scrypt)
-// Cách code hoạt động: Tìm hồ sơ theo SĐT chuẩn hóa hoặc Email, từ chối nếu chưa có hồ sơ quầy hoặc chưa kích hoạt App (has_app_account = 0), kiểm tra hash scrypt và trạng thái khóa
+// Đây là code để xác thực đăng nhập hội viên qua MySQL (SĐT chính/phụ hoặc Email và mật khẩu bcryptjs/scrypt)
+// Cách code hoạt động: Tìm hồ sơ theo SĐT chuẩn hóa hoặc Email, trả rõ mã HTTP 404 (không tồn tại), 403 (tạm khóa hoặc chưa kích hoạt App), 401 (sai mật khẩu), và trả về đầy đủ thông tin kèm gói tập/Add-on từ MySQL
 async function authenticateMemberTx(accountOrPhone, password) {
   const cleanAccount = accountOrPhone ? String(accountOrPhone).trim() : '';
-  if (!cleanAccount || !password) {
-    throw createFieldError(400, 'phoneNumber', 'Vui lòng nhập đầy đủ Số điện thoại/Email và mật khẩu (*)', 'MISSING_CREDENTIALS');
+  const rawPassword = password !== undefined && password !== null ? String(password) : '';
+  const trimmedPassword = rawPassword.trim();
+  if (!cleanAccount || !trimmedPassword) {
+    throw createFieldError(400, 'phoneNumber', 'Vui lòng nhập đầy đủ số điện thoại hoặc email và mật khẩu.', 'MISSING_CREDENTIALS');
   }
   try {
     const pool = getPool();
@@ -1492,45 +1497,51 @@ async function authenticateMemberTx(accountOrPhone, password) {
       );
     } else {
       const normPhone = normalizeMemberPhone(cleanAccount);
+      const candidates = buildPhoneMatchCandidates(normPhone);
       [rows] = await pool.query(
         `SELECT * FROM members
-         WHERE ${SQL_NORMALIZED_PHONE_EXPR} IN (?, ?)
+         WHERE (${SQL_NORMALIZED_PHONE_EXPR} IN (?, ?) OR ${SQL_NORMALIZED_SECONDARY_PHONE_EXPR} IN (?, ?))
          ORDER BY has_app_account DESC, is_primary DESC
          LIMIT 1`,
-        buildPhoneMatchCandidates(normPhone)
+        [...candidates, ...candidates]
       );
     }
 
     if (rows.length === 0) {
-      throw createFieldError(404, 'phoneNumber', 'Tài khoản không tồn tại trong hệ thống. Vui lòng đăng ký hội viên tại quầy lễ tân!', 'MEMBER_NOT_FOUND');
+      throw createFieldError(404, 'phoneNumber', 'Không tìm thấy tài khoản với số điện thoại hoặc email này.', 'MEMBER_NOT_FOUND');
     }
 
     const u = rows[0];
+    const statusLower = String(u.status || '').trim().toLowerCase();
+    if (statusLower === 'blocked' || statusLower === 'locked' || statusLower === 'tạm khóa' || statusLower === 'tam khoa') {
+      throw createFieldError(403, 'phoneNumber', 'Tài khoản hội viên của bạn hiện đang bị tạm khóa. Vui lòng liên hệ quầy lễ tân.', 'MEMBER_LOCKED');
+    }
+
     const isActivated = Number(u.has_app_account) === 1 && Boolean(u.password_hash && String(u.password_hash).trim());
     if (!isActivated) {
       throw createFieldError(
         403,
         'phoneNumber',
-        'Hồ sơ hội viên của bạn chưa kích hoạt tài khoản App. Vui lòng chọn mục Đăng ký để tự đặt mật khẩu.',
+        'Hồ sơ hội viên của bạn chưa kích hoạt tài khoản App. Vui lòng chọn Đăng ký tài khoản để tự đặt mật khẩu.',
         'APP_ACCOUNT_NOT_ACTIVATED'
       );
     }
 
-    if (!verifyPasswordHash(password, u.password_hash)) {
-      throw createFieldError(401, 'password', 'Số điện thoại/Email hoặc mật khẩu không chính xác!', 'INVALID_CREDENTIALS');
+    const passwordMatched =
+      (await verifyPasswordHashAsync(rawPassword, u.password_hash)) ||
+      (trimmedPassword !== rawPassword && (await verifyPasswordHashAsync(trimmedPassword, u.password_hash)));
+    if (!passwordMatched) {
+      throw createFieldError(401, 'password', 'Mật khẩu không chính xác. Vui lòng kiểm tra lại.', 'INVALID_PASSWORD');
     }
 
-    if (u.status === 'blocked') {
-      throw createFieldError(403, 'phoneNumber', 'Tài khoản của bạn đã bị khóa tạm thời. Vui lòng liên hệ ban quản lý!', 'MEMBER_BLOCKED');
-    }
-    return mapMemberRow(u);
+    return (await getMemberById(u.id)) || mapMemberRow(u);
   } catch (err) {
     throw normalizeRepoError(err, 'phoneNumber');
   }
 }
 
 // Đây là code để đổi mật khẩu hội viên trong MySQL
-// Cách code hoạt động: Kiểm tra mật khẩu cũ bằng verifyPasswordHash, ràng buộc >= 6 ký tự, không trùng mật khẩu cũ và cập nhật hash scrypt muối ngẫu nhiên mới
+// Cách code hoạt động: Kiểm tra mật khẩu cũ bằng verifyPasswordHashAsync, ràng buộc >= 6 ký tự, không trùng mật khẩu cũ và cập nhật hash bcrypt mới
 async function changeMemberPasswordTx(memberId, oldPassword, newPassword, confirmPassword) {
   if (!oldPassword || !newPassword || !confirmPassword) {
     throw createFieldError(400, 'oldPassword', 'Vui lòng nhập đầy đủ thông tin mật khẩu!');
@@ -1550,10 +1561,11 @@ async function changeMemberPasswordTx(memberId, oldPassword, newPassword, confir
       if (rows.length === 0) {
         throw createFieldError(404, 'memberId', 'Không tìm thấy tài khoản hội viên!');
       }
-      if (!verifyPasswordHash(oldPassword, rows[0].password_hash)) {
+      const oldOk = await verifyPasswordHashAsync(oldPassword, rows[0].password_hash);
+      if (!oldOk) {
         throw createFieldError(400, 'oldPassword', 'Mật khẩu hiện tại không chính xác!');
       }
-      const nextHash = hashPasswordRandom(newPassword);
+      const nextHash = await hashPasswordBcrypt(newPassword);
       await conn.execute('UPDATE members SET password_hash = ?, updated_at = NOW() WHERE id = ?', [nextHash, rows[0].id]);
       return { success: true };
     });
