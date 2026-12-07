@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 
 const MYSQL_OFFLINE_MESSAGE = 'Không thể kết nối Cơ sở dữ liệu MySQL trên XAMPP. Vui lòng bật MySQL ở cổng 3306 và thử lại.';
 
@@ -102,22 +103,54 @@ function hashPasswordRandom(plainPassword) {
   return `scrypt$${salt}$${derivedKey}`;
 }
 
-// Đây là code để kiểm tra mật khẩu người dùng nhập vào so với chuỗi hash lưu trong MySQL
-// Cách code hoạt động: Tách salt và hash từ chuỗi scrypt$<salt>$<hash>, tính lại scryptSync và so sánh hằng thời gian bằng crypto.timingSafeEqual
+// Đây là code để băm và kiểm tra mật khẩu hỗ trợ chuẩn bcryptjs, scrypt cũ và tương thích ngược plain text trong MySQL
+// Cách code hoạt động: hashPasswordBcrypt sinh chuỗi bcrypt 10 vòng; verifyPasswordHashAsync/verifyPasswordHash tự động nhận diện prefix $2a$/$2b$/$2y$ (bcrypt), scrypt$ (seed cũ) hoặc chuỗi thường để đăng nhập mượt mà mọi tài khoản
+async function hashPasswordBcrypt(plainPassword) {
+  const secret = String(plainPassword === undefined || plainPassword === null ? '' : plainPassword);
+  return bcrypt.hash(secret, 10);
+}
+
 function verifyPasswordHash(plainPassword, storedHash) {
   if (!storedHash || typeof storedHash !== 'string') return false;
-  const parts = storedHash.split('$');
-  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
-  const [, salt, originalHex] = parts;
-  if (!salt || !originalHex) return false;
-  try {
-    const derivedBuf = crypto.scryptSync(String(plainPassword === undefined || plainPassword === null ? '' : plainPassword), salt, 64);
-    const originalBuf = Buffer.from(originalHex, 'hex');
-    if (derivedBuf.length !== originalBuf.length) return false;
-    return crypto.timingSafeEqual(derivedBuf, originalBuf);
-  } catch (err) {
-    return false;
+  const secret = String(plainPassword === undefined || plainPassword === null ? '' : plainPassword);
+  const trimmedHash = storedHash.trim();
+  if (!trimmedHash) return false;
+  if (/^\$2[aby]\$/.test(trimmedHash)) {
+    try {
+      return bcrypt.compareSync(secret, trimmedHash);
+    } catch (_err) {
+      return false;
+    }
   }
+  const parts = trimmedHash.split('$');
+  if (parts.length === 3 && parts[0] === 'scrypt') {
+    const [, salt, originalHex] = parts;
+    if (!salt || !originalHex) return false;
+    try {
+      const derivedBuf = crypto.scryptSync(secret, salt, 64);
+      const originalBuf = Buffer.from(originalHex, 'hex');
+      if (derivedBuf.length !== originalBuf.length) return false;
+      return crypto.timingSafeEqual(derivedBuf, originalBuf);
+    } catch (_err) {
+      return false;
+    }
+  }
+  return secret === trimmedHash;
+}
+
+async function verifyPasswordHashAsync(plainPassword, storedHash) {
+  if (!storedHash || typeof storedHash !== 'string') return false;
+  const secret = String(plainPassword === undefined || plainPassword === null ? '' : plainPassword);
+  const trimmedHash = storedHash.trim();
+  if (!trimmedHash) return false;
+  if (/^\$2[aby]\$/.test(trimmedHash)) {
+    try {
+      return await bcrypt.compare(secret, trimmedHash);
+    } catch (_err) {
+      return false;
+    }
+  }
+  return verifyPasswordHash(secret, trimmedHash);
 }
 
 // Đây là code để chuẩn hóa thông báo lỗi MySQL thành thông điệp tiếng Việt rõ mã lỗi và hướng dẫn khắc phục trên XAMPP
@@ -265,5 +298,7 @@ module.exports = {
   formatMysqlError,
   hashPasswordDeterministic,
   hashPasswordRandom,
-  verifyPasswordHash
+  hashPasswordBcrypt,
+  verifyPasswordHash,
+  verifyPasswordHashAsync
 };

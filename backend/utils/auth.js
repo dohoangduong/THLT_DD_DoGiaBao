@@ -1,6 +1,7 @@
 // Đây là code để xử lý xác thực tài khoản từ bảng staff_accounts & members trên MySQL và phân quyền RBAC & Shift-Based Access Control
 // Cách code hoạt động: Truy vấn trực tiếp bảng staff_accounts trong MySQL để kiểm tra mật khẩu hash scrypt khi đăng nhập (/project/login, /api/auth/login), quản lý phiên gắn SERVER_BOOT_ID trong RAM, quản lý phiên hội viên gs_member_session cho App /home và trả về thông báo lỗi chuẩn
 
+const crypto = require('crypto');
 const {
   getPool,
   verifyPasswordHash,
@@ -10,8 +11,10 @@ const {
 const { SEED_STAFF_ACCOUNTS } = require('../database/seed_mysql');
 
 const SERVER_BOOT_ID = Date.now().toString(36);
+const MEMBER_TOKEN_SECRET = process.env.MEMBER_TOKEN_SECRET || 'gays_station_member_secret_v1';
 const activeSessions = new Map();
 const memberSessions = new Map();
+const revokedMemberTokens = new Set();
 
 // Giữ tham chiếu ACCOUNTS để tương thích cấu trúc dữ liệu nội bộ
 const ACCOUNTS = SEED_STAFF_ACCOUNTS;
@@ -52,11 +55,18 @@ function destroySession(token) {
   }
 }
 
-// Đây là code để tạo, truy xuất và hủy phiên làm việc riêng cho Hội viên App (/home)
-// Cách code hoạt động: Lưu mã hội viên đã đăng nhập vào memberSessions để đồng bộ cookie gs_member_session
+// Đây là code để tạo, truy xuất và hủy phiên làm việc riêng cho Hội viên App (8081 & /home)
+// Cách code hoạt động: Sinh token HMAC-SHA256 kèm payload memberId để giữ phiên ổn định giữa các lần reload, đồng thời đọc linh hoạt từ Authorization Bearer Header hoặc cookie gs_member_session
 function createMemberSession(member) {
-  const rand = Math.random().toString(36).substring(2, 10) + Math.random().toString(36).substring(2, 10);
-  const token = `gsm_${SERVER_BOOT_ID}_${rand}_${Date.now().toString(36)}`;
+  const payloadObj = {
+    memberId: member.id,
+    phoneNumber: member.phoneNumber || '',
+    ts: Date.now(),
+    nonce: Math.random().toString(36).substring(2, 10)
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payloadObj), 'utf8').toString('base64url');
+  const sigHex = crypto.createHmac('sha256', MEMBER_TOKEN_SECRET).update(payloadB64).digest('hex');
+  const token = `gsm_${payloadB64}.${sigHex}`;
   memberSessions.set(token, {
     memberId: member.id,
     fullName: member.fullName,
@@ -67,19 +77,60 @@ function createMemberSession(member) {
   return token;
 }
 
-function getMemberSession(req) {
-  const token = req.cookies?.gs_member_session;
-  if (!token) return null;
-  const sess = memberSessions.get(token);
-  if (!sess || sess.bootId !== SERVER_BOOT_ID) {
-    if (sess) memberSessions.delete(token);
-    return null;
+function extractMemberTokenFromRequest(req) {
+  if (req.headers && req.headers.authorization) {
+    const authHeader = String(req.headers.authorization);
+    if (authHeader.startsWith('Bearer ')) {
+      const bearer = authHeader.substring(7).trim();
+      if (bearer) return bearer;
+    }
   }
-  return sess;
+  if (req.cookies && req.cookies.gs_member_session) {
+    return String(req.cookies.gs_member_session).trim();
+  }
+  if (req.headers && req.headers.cookie) {
+    const m = String(req.headers.cookie).match(/(?:^|;\s*)gs_member_session=([^;]+)/);
+    if (m) return decodeURIComponent(m[1]).trim();
+  }
+  return null;
+}
+
+function getMemberSession(req) {
+  const token = extractMemberTokenFromRequest(req);
+  if (!token || revokedMemberTokens.has(token)) return null;
+  const cached = memberSessions.get(token);
+  if (cached) return cached;
+
+  if (token.startsWith('gsm_') && token.includes('.')) {
+    try {
+      const dotIdx = token.indexOf('.');
+      const payloadB64 = token.slice(4, dotIdx);
+      const sigHex = token.slice(dotIdx + 1);
+      const expectedSig = crypto.createHmac('sha256', MEMBER_TOKEN_SECRET).update(payloadB64).digest('hex');
+      const sigBuf = Buffer.from(sigHex, 'hex');
+      const expBuf = Buffer.from(expectedSig, 'hex');
+      if (sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf)) {
+        const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));
+        if (parsed && parsed.memberId) {
+          const restored = {
+            memberId: parsed.memberId,
+            phoneNumber: parsed.phoneNumber || '',
+            createdAt: parsed.ts || Date.now()
+          };
+          memberSessions.set(token, restored);
+          return restored;
+        }
+      }
+    } catch (_err) {
+      return null;
+    }
+  }
+  return null;
 }
 
 function destroyMemberSession(token) {
   if (token) {
+    revokedMemberTokens.add(token);
     memberSessions.delete(token);
   }
 }
@@ -254,9 +305,11 @@ function enforceWebRoleAccess(req, res, next) {
 function requireApiAuth(req, res, next) {
   if (
     req.path === '/auth/login' ||
+    req.path === '/auth/member-login' ||
     req.path === '/auth/logout' ||
     req.path === '/user/login' ||
     req.path === '/user/register' ||
+    req.path === '/member/login' ||
     req.path.startsWith('/member/')
   ) {
     return next();
@@ -283,9 +336,11 @@ function enforceApiRBAC(req, res, next) {
 
   if (
     req.path === '/auth/login' ||
+    req.path === '/auth/member-login' ||
     req.path === '/auth/logout' ||
     req.path === '/user/login' ||
     req.path === '/user/register' ||
+    req.path === '/member/login' ||
     req.path.startsWith('/member/')
   ) {
     return next();
@@ -389,6 +444,7 @@ module.exports = {
   getSession,
   destroySession,
   createMemberSession,
+  extractMemberTokenFromRequest,
   getMemberSession,
   destroyMemberSession,
   authenticateAsync,
