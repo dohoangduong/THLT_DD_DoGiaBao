@@ -101,6 +101,8 @@ function renderShiftHeader(user, isStaff, activeShift = 'morning') {
 // Cách code hoạt động: Tiếp nhận branchCount trực tiếp từ MySQL để đồng bộ chuỗi "Toàn bộ hệ thống (X chi nhánh)" trên Header, nâng z-index #gsConfirmModal lên 1250 để đè lên modal chi tiết, đồng thời cập nhật setWorkingShift giữ nguyên query param branch và date khi chuyển ca ở /project/handover
 // Đây là code để kết xuất Master Layout, thanh Sidebar/Header phân quyền và bộ phân trang bảng dữ liệu (tránh đúp phân trang với bảng dùng phân trang động riêng như #packageTable và #contractTable)
 // Cách code hoạt động: Render khung HTML Clean Light Mode, gắn script chuyển ca trực và chỉ chạy initTablePagination cho các bảng tĩnh không khai báo data-custom-pagination="true"
+// Đây là code để hiển thị / xử lý khung giao diện quản trị Master Layout và vị trí thông báo Toast dưới thanh Header cố định
+// Cách code hoạt động: Đặt vùng chứa #gsToastContainer ở tọa độ top: 76px; right: 24px; z-index: 9500 ngay bên dưới Header 64px để không che khuất thông tin tài khoản Admin và nút Đăng xuất
 function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboard', breadcrumb = 'Tổng quan', subtitle = '', headerActions = '', content = '', modals = '', scripts = '', currentUser = null, activeShift = 'morning', branchCount = null }) {
   // Cấu hình tài khoản mặc định (Admin) nếu chưa truyền currentUser
   const defaultUser = {
@@ -1445,9 +1447,9 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     
     #gsToastContainer {
       position: fixed;
-      top: 24px;
+      top: 76px;
       right: 24px;
-      z-index: 9999;
+      z-index: 9500;
       display: flex;
       flex-direction: column;
       gap: 10px;
