@@ -26,8 +26,8 @@ function normalizeClassesForView(classes = []) {
   }));
 }
 
-// Đây là code để render trang Quản lý Lớp học & Đặt lịch (/project/classes) với thanh công cụ chống chồng chéo, phân màu 3 nhóm ngày và bộ lọc 4 khung giờ trực tiếp
-// Cách code hoạt động: Cấu hình thanh công cụ flex-wrap co giãn không đè chữ, phân biệt cột ngày đã qua (đỏ mờ), hôm nay (xanh dương nhạt) và tương lai (xanh lá nhạt), đồng thời lọc trực tiếp theo 4 khung giờ Cả ngày / Ca Sáng / Ca Chiều / Ca Tối
+// Đây là code để render trang Quản lý Lớp học & Đặt lịch (/project/classes) với thanh công cụ 1 hàng cố định không giật bố cục và hiệu ứng chuyển động 60fps
+// Cách code hoạt động: Tách nút Mở rộng/Thu gọn 10:00 - 16:30 vào thanh tiêu đề phụ .tt-week-subheader của riêng Lịch tuần, giữ thanh công cụ chính cố định 5 thành phần trên 1 hàng, thêm sliding pill translateX 220ms cho cụm Lịch tuần | Danh sách và hiệu ứng opacity/translateY 200ms khi chuyển tab hoặc lọc dữ liệu
 function renderClassPage(classes = [], bookings = [], branches = [], currentUser = null) {
   const isStaff = Boolean(currentUser && currentUser.role && currentUser.role.startsWith('STAFF_'));
   const normalizedClasses = normalizeClassesForView(classes);
@@ -57,10 +57,23 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
   const totalMaxInit = normalizedClasses.reduce((s, c) => s + c.maxSlots, 0);
   const avgPctInit = totalMaxInit > 0 ? Math.round((totalCurInit / totalMaxInit) * 100) : 0;
 
-  // Đây là code để định nghĩa giao diện CSS Clean Light Mode và cấu trúc HTML cho thanh công cụ lọc, lưới lịch tuần 3 màu trạng thái ngày và bảng danh sách
-  // Cách code hoạt động: Dùng flexbox có flex-wrap: wrap cho .tt-toolbar cùng flex-shrink: 0 cho dropdown giờ và nút Mở rộng/Thu gọn, kết hợp class .is-past (đỏ mờ), .is-today (xanh dương nhạt) và .is-future (xanh lá nhạt) trên cột lịch tuần
+  const nowInit = new Date();
+  const dayIdxInit = nowInit.getDay() === 0 ? 6 : nowInit.getDay() - 1;
+  const monInit = new Date(nowInit.getFullYear(), nowInit.getMonth(), nowInit.getDate() - dayIdxInit);
+  const sunInit = new Date(monInit.getFullYear(), monInit.getMonth(), monInit.getDate() + 6);
+  const fmtFullDateInit = (dObj) => String(dObj.getDate()).padStart(2, '0') + '/' + String(dObj.getMonth() + 1).padStart(2, '0') + '/' + dObj.getFullYear();
+  const initWeekRangeText = 'Tuần từ ' + fmtFullDateInit(monInit) + ' đến ' + fmtFullDateInit(sunInit);
+
+  // Đây là code để định nghĩa giao diện CSS Clean Light Mode và cấu trúc HTML cho thanh công cụ cố định 1 hàng, thanh tiêu đề phụ Lịch tuần và hiệu ứng chuyển động 60fps
+  // Cách code hoạt động: Sử dụng transform và opacity chuẩn 60fps cho sliding pill (.tt-seg-pill), chuyển cảnh .tt-view-panel / .tt-content-refreshing, hiệu ứng hover #F5FAFF kèm vạch nhấn #0088FF cho bảng Danh sách và hỗ trợ @media (prefers-reduced-motion: reduce)
   const content = `
     <style>
+      .admin-main,
+      #classListSection,
+      #classListSection .table-container {
+        scroll-behavior: smooth;
+      }
+
       .admin-main {
         background-color: #F5F6F8;
       }
@@ -111,18 +124,20 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-toolbar {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        padding: 10px 12px;
+        gap: 10px;
+        min-height: 52px;
+        padding: 8px 14px;
         border-bottom: 1px solid #E2E8F0;
         background: #FFFFFF;
+        box-sizing: border-box;
       }
 
       .tt-filters-row {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 8px;
         flex: 0 1 auto;
@@ -140,6 +155,18 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         height: 34px;
         flex-shrink: 0;
         box-sizing: border-box;
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+      }
+
+      .tt-filter-group:hover {
+        background: #EEF2F6;
+        border-color: #CBD5E1;
+      }
+
+      .tt-filter-group:focus-within {
+        background: #FFFFFF;
+        border-color: #0088FF;
+        box-shadow: 0 0 0 3px rgba(0, 136, 255, 0.12);
       }
 
       .tt-filter-group--time {
@@ -162,7 +189,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         font-family: inherit;
         outline: none;
         cursor: pointer;
-        max-width: 168px;
+        max-width: 175px;
         text-overflow: ellipsis;
       }
 
@@ -175,7 +202,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-actions-row {
         display: flex;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         align-items: center;
         gap: 8px;
         flex-shrink: 0;
@@ -183,20 +210,72 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-actions-row .btn-primary {
         height: 34px;
-        padding: 0 11px;
+        padding: 0 12px;
         font-size: 12.5px;
         white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+      }
+
+      .tt-actions-row .btn-primary:active {
+        transform: scale(0.985);
+      }
+
+      .tt-week-subheader {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        min-height: 40px;
+        padding: 6px 14px;
+        background: #FAFBFD;
+        border-bottom: 1px solid #E2E8F0;
+        box-sizing: border-box;
+      }
+
+      .tt-week-subheader-left {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        min-width: 0;
+        flex-wrap: wrap;
+      }
+
+      .tt-week-range-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #0F172A;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tt-week-range-sep {
+        color: #CBD5E1;
+        font-size: 12px;
+      }
+
+      .tt-week-range-shift {
+        font-size: 12px;
+        font-weight: 600;
+        color: #0088FF;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .tt-week-subheader-right {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        min-height: 28px;
         flex-shrink: 0;
       }
 
       .tt-offpeak-collapse-btn {
-        height: 34px;
-        padding: 0 9px;
-        border-radius: 8px;
+        height: 28px;
+        padding: 0 10px;
+        border-radius: 7px;
         border: 1px solid #E2E8F0;
         background: #FFFFFF;
         color: #475569;
-        font-size: 12px;
+        font-size: 11.5px;
         font-weight: 600;
         font-family: inherit;
         cursor: pointer;
@@ -207,6 +286,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         white-space: nowrap;
         width: auto;
         box-sizing: border-box;
+        transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
       }
 
       .tt-offpeak-collapse-btn:hover {
@@ -215,32 +295,63 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         color: #0088FF;
       }
 
+      .tt-offpeak-collapse-btn:active {
+        transform: scale(0.985);
+      }
+
       .tt-segmented {
-        display: inline-flex;
+        position: relative;
+        display: inline-grid;
+        grid-template-columns: 1fr 1fr;
         align-items: center;
         background: #F5F6F8;
         border: 1px solid #E2E8F0;
         border-radius: 9px;
         padding: 3px;
-        gap: 2px;
+        height: 34px;
+        box-sizing: border-box;
         flex-shrink: 0;
       }
 
+      .tt-seg-pill {
+        position: absolute;
+        top: 3px;
+        bottom: 3px;
+        left: 3px;
+        width: calc(50% - 3px);
+        background: #FFFFFF;
+        border-radius: 7px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+        pointer-events: none;
+        z-index: 0;
+        transform: translateX(0%);
+        transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+        will-change: transform;
+      }
+
+      .tt-segmented.is-list-mode .tt-seg-pill {
+        transform: translateX(100%);
+      }
+
       .tt-seg-btn {
+        position: relative;
+        z-index: 1;
         border: none;
         background: transparent;
         color: #64748B;
         font-size: 12px;
         font-weight: 600;
         font-family: inherit;
-        padding: 5px 9px;
+        padding: 0 11px;
+        height: 26px;
         border-radius: 7px;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
+        justify-content: center;
         gap: 5px;
         white-space: nowrap;
-        transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+        transition: color 160ms ease;
       }
 
       .tt-seg-btn:hover {
@@ -248,9 +359,78 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
       }
 
       .tt-seg-btn.is-active {
-        background: #FFFFFF;
         color: #0088FF;
-        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      }
+
+      @keyframes ttViewSmoothIn {
+        from {
+          opacity: 0;
+          transform: translateY(6px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      @keyframes ttListRowFadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      .tt-view-panel.is-hidden {
+        display: none;
+      }
+
+      .tt-view-panel.is-entering,
+      .tt-content-refreshing {
+        animation: ttViewSmoothIn 200ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+
+      #classTable tbody tr.tt-list-row-enter {
+        animation: ttListRowFadeIn 190ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+
+      #classListSection .data-table tbody tr:not(.empty-spacer-row),
+      #classListSection .data-table tbody tr:not(.empty-spacer-row) td {
+        transition: background-color 150ms ease, box-shadow 150ms ease;
+      }
+
+      #classListSection .data-table tbody tr:not(.empty-spacer-row):hover,
+      #classListSection .data-table tbody tr:not(.empty-spacer-row):hover td {
+        background-color: #F5FAFF;
+      }
+
+      #classListSection .data-table tbody tr:not(.empty-spacer-row):hover td:first-child {
+        box-shadow: inset 3px 0 0 #0088FF;
+      }
+
+      #classListSection .btn-icon {
+        transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 150ms ease, box-shadow 150ms ease;
+      }
+
+      #classListSection .btn-icon.edit:hover {
+        background-color: #EBF5FF;
+        border-color: #93C5FD;
+        color: #0088FF;
+        transform: translateY(-1px);
+      }
+
+      #classListSection .btn-icon.delete:hover {
+        background-color: #FEF2F2;
+        border-color: #FCA5A5;
+        color: #DC2626;
+        transform: translateY(-1px);
+      }
+
+      #classListSection .btn-icon:active {
+        transform: scale(0.95);
       }
 
       .tt-readonly-chip {
@@ -705,7 +885,17 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         user-select: none;
         box-sizing: border-box;
         min-width: 0;
-        transition: box-shadow 0.16s ease, opacity 0.16s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+        transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease, opacity 160ms ease, transform 160ms ease;
+      }
+
+      .tt-session-card:not(.is-dragging):hover {
+        transform: translateY(-1px);
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.09);
+        z-index: 8;
+      }
+
+      .tt-session-card:not(.is-dragging):active {
+        transform: scale(0.985);
       }
 
       .tt-session-card.is-compact-30 {
@@ -1042,6 +1232,38 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           min-width: 860px;
         }
       }
+
+      @media (max-width: 960px) {
+        .tt-toolbar {
+          flex-wrap: wrap;
+        }
+        .tt-filters-row,
+        .tt-actions-row {
+          flex-wrap: wrap;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .admin-main,
+        #classListSection,
+        #classListSection .table-container {
+          scroll-behavior: auto !important;
+        }
+        .tt-seg-pill,
+        .tt-seg-btn,
+        .tt-filter-group,
+        .tt-offpeak-collapse-btn,
+        .tt-actions-row .btn-primary,
+        .tt-view-panel,
+        .tt-content-refreshing,
+        .tt-session-card,
+        #classTable tbody tr,
+        #classTable tbody tr td,
+        #classListSection .btn-icon {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
     </style>
 
     <div class="tt-summary-strip">
@@ -1110,24 +1332,18 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         </div>
 
         <div class="tt-actions-row">
-          <button type="button" id="ttBtnCollapseOffPeak" class="tt-offpeak-collapse-btn" onclick="toggleOffPeakBand()">
-            <svg id="ttBtnCollapseOffPeakIcon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
-            <span id="ttBtnCollapseOffPeakText">Mở rộng 10:00 - 16:30</span>
-          </button>
-
-          <div class="tt-segmented" id="ttViewSegment">
-            <button type="button" class="tt-seg-btn is-active" data-view="grid" onclick="switchClassViewMode('grid')">
+          <div class="tt-segmented" id="ttViewSegment" role="tablist" aria-label="Chế độ hiển thị lịch lớp">
+            <span class="tt-seg-pill" id="ttViewSegPill" aria-hidden="true"></span>
+            <button type="button" class="tt-seg-btn is-active" data-view="grid" role="tab" aria-selected="true" onclick="switchClassViewMode('grid')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                 <line x1="16" y1="2" x2="16" y2="6"></line>
                 <line x1="8" y1="2" x2="8" y2="6"></line>
                 <line x1="3" y1="10" x2="21" y2="10"></line>
               </svg>
-              Lưới lịch tuần
+              <span>Lịch tuần</span>
             </button>
-            <button type="button" class="tt-seg-btn" data-view="list" onclick="switchClassViewMode('list')">
+            <button type="button" class="tt-seg-btn" data-view="list" role="tab" aria-selected="false" onclick="switchClassViewMode('list')">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
                 <line x1="8" y1="6" x2="21" y2="6"></line>
                 <line x1="8" y1="12" x2="21" y2="12"></line>
@@ -1136,7 +1352,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                 <line x1="3" y1="12" x2="3.01" y2="12"></line>
                 <line x1="3" y1="18" x2="3.01" y2="18"></line>
               </svg>
-              Danh sách
+              <span>Danh sách</span>
             </button>
           </div>
 
@@ -1181,7 +1397,22 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         <span id="ttFilterEmptyNoticeText"></span>
       </div>
 
-      <div id="timetableGridView">
+      <div id="timetableGridView" class="tt-view-panel">
+        <div class="tt-week-subheader" id="ttWeekSubheader">
+          <div class="tt-week-subheader-left">
+            <span class="tt-week-range-title" id="ttWeekRangeTitle">${initWeekRangeText}</span>
+            <span class="tt-week-range-sep">&bull;</span>
+            <span class="tt-week-range-shift" id="ttWeekRangeShift">Cả ngày (06:00 - 22:00)</span>
+          </div>
+          <div class="tt-week-subheader-right">
+            <button type="button" id="ttBtnCollapseOffPeak" class="tt-offpeak-collapse-btn" onclick="toggleOffPeakBand()">
+              <svg id="ttBtnCollapseOffPeakIcon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+              <span id="ttBtnCollapseOffPeakText">Mở rộng 10:00 - 16:30</span>
+            </button>
+          </div>
+        </div>
         <div class="tt-grid-scroll" id="ttGridScroll">
           <div class="tt-grid-inner" id="ttGridInner">
             <div class="tt-day-headers" id="ttDayHeaders">
@@ -1208,7 +1439,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         </div>
       </div>
 
-      <div id="classListSection" data-pagination-scope="class-list" style="display: none;">
+      <div id="classListSection" class="tt-view-panel is-hidden" data-pagination-scope="class-list">
         <div class="table-container">
           <table class="data-table" id="classTable">
             <thead>
@@ -1453,8 +1684,8 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
     </div>
   `;
 
-  // Đây là code để điều phối tương tác client cho bộ lọc 4 khung giờ, phân màu 3 nhóm ngày, ẩn vạch chỉ giờ ngoài 06:00-22:00 và kéo thả lưu MySQL
-  // Cách code hoạt động: Gỡ bỏ hoàn toàn phụ thuộc Theo Ca trên Header, lọc lớp theo TIME_RANGE_CONFIG ở cả Lưới tuần và Danh sách, tô màu is-past/is-today/is-future và giữ thao tác kéo thả bình thường ở cột tương lai xanh lá
+  // Đây là code để điều phối tương tác client cho bộ lọc 4 khung giờ, thanh công cụ cố định 1 hàng, sliding pill 60fps và hiệu ứng mượt cho Lịch tuần / Danh sách
+  // Cách code hoạt động: Đồng bộ thanh tiêu đề tuần #ttWeekSubheader chứa nút Mở rộng/Thu gọn 10:00-16:30, trượt .tt-seg-pill bằng translateX 220ms, tạo hiệu ứng fade/slide 200ms khi đổi tab/bộ lọc và staggered fade-in cho các dòng bảng Danh sách
   const scripts = `
     <script>
       (function() {
@@ -1523,11 +1754,17 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           return jsDay === 0 ? 'sun' : DAYS_ORDER[jsDay - 1];
         }
 
+        function formatFullDateDisplay(dateObj) {
+          const d = dateObj instanceof Date ? dateObj : new Date();
+          return pad2(d.getDate()) + '/' + pad2(d.getMonth() + 1) + '/' + d.getFullYear();
+        }
+
         function getCurrentWeekMeta(refDate) {
           const now = refDate instanceof Date ? refDate : new Date();
           const todayIso = formatLocalIsoDate(now);
           const dayIdx = now.getDay() === 0 ? 6 : now.getDay() - 1;
           const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx);
+          const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
           const byDay = {};
           DAYS_ORDER.forEach((d, idx) => {
             const cur = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
@@ -1543,7 +1780,13 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
               isFuture: state === 'future'
             };
           });
-          return { todayIso, byDay };
+          return {
+            todayIso,
+            byDay,
+            mondayFull: formatFullDateDisplay(monday),
+            sundayFull: formatFullDateDisplay(sunday),
+            weekRangeLabel: 'Tuần từ ' + formatFullDateDisplay(monday) + ' đến ' + formatFullDateDisplay(sunday)
+          };
         }
 
         function getCurrentWeekDates() {
@@ -1578,6 +1821,33 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           );
         }
 
+        function playSmoothTransition(targetEl) {
+          if (!targetEl) return;
+          targetEl.classList.remove('is-entering', 'tt-content-refreshing');
+          void targetEl.offsetWidth;
+          targetEl.classList.add('tt-content-refreshing');
+          if (targetEl.__gsAnimTimer) clearTimeout(targetEl.__gsAnimTimer);
+          targetEl.__gsAnimTimer = setTimeout(() => {
+            targetEl.classList.remove('is-entering', 'tt-content-refreshing');
+          }, 220);
+        }
+
+        function animateClassListRows() {
+          const tbody = document.getElementById('classListTbody');
+          if (!tbody || typeof tbody.querySelectorAll !== 'function') return;
+          const rows = tbody.querySelectorAll('tr:not(.empty-spacer-row)');
+          let visIdx = 0;
+          rows.forEach((row) => {
+            if (row.style && row.style.display === 'none') return;
+            row.classList.remove('tt-list-row-enter');
+            if (row.style) {
+              row.style.animationDelay = Math.min(180, visIdx * 18) + 'ms';
+            }
+            row.classList.add('tt-list-row-enter');
+            visIdx++;
+          });
+        }
+
         function toggleOffPeakBand(expanded) {
           if (typeof expanded === 'boolean') {
             offPeakExpanded = expanded;
@@ -1585,6 +1855,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
             offPeakExpanded = !offPeakExpanded;
           }
           renderTimetableGrid();
+          playSmoothTransition(document.getElementById('ttGridInner'));
         }
         window.toggleOffPeakBand = toggleOffPeakBand;
 
@@ -1815,6 +2086,11 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           const rangeCfg = TIME_RANGE_CONFIG[rangeKey] || TIME_RANGE_CONFIG.all_day;
           const slots = getVisibleSlots(filteredClasses);
 
+          const weekTitleEl = document.getElementById('ttWeekRangeTitle');
+          const weekShiftEl = document.getElementById('ttWeekRangeShift');
+          if (weekTitleEl) weekTitleEl.innerText = weekMeta.weekRangeLabel;
+          if (weekShiftEl) weekShiftEl.innerText = rangeCfg.label;
+
           const emptyNoticeEl = document.getElementById('ttFilterEmptyNotice');
           const emptyNoticeTxt = document.getElementById('ttFilterEmptyNoticeText');
           const totalFilteredSessions = filteredClasses.reduce(
@@ -1984,7 +2260,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           bindGridInteractions(slots);
         }
 
-        function renderClassListTable() {
+        function renderClassListTable(animateRows = false) {
           const tbody = document.getElementById('classListTbody');
           if (!tbody) return;
           const filteredClasses = getFilteredClasses();
@@ -2027,23 +2303,38 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           if (typeof initTablePagination === 'function') {
             initTablePagination('#classTable', 5, 'lớp học');
           }
+          if (animateRows) {
+            animateClassListRows();
+          }
         }
 
         function switchClassViewMode(mode) {
-          activeViewMode = mode === 'list' ? 'list' : 'grid';
+          const nextMode = mode === 'list' ? 'list' : 'grid';
+          const modeChanged = activeViewMode !== nextMode;
+          activeViewMode = nextMode;
+          const segEl = document.getElementById('ttViewSegment');
           const gridEl = document.getElementById('timetableGridView');
           const listEl = document.getElementById('classListSection');
-          const collapseBtn = document.getElementById('ttBtnCollapseOffPeak');
-          if (gridEl) gridEl.style.display = activeViewMode === 'grid' ? 'block' : 'none';
-          if (listEl) listEl.style.display = activeViewMode === 'list' ? 'block' : 'none';
-          if (collapseBtn && activeViewMode === 'list') collapseBtn.style.display = 'none';
+          if (segEl) {
+            segEl.classList.toggle('is-list-mode', activeViewMode === 'list');
+          }
           document.querySelectorAll('#ttViewSegment .tt-seg-btn').forEach((btn) => {
-            btn.classList.toggle('is-active', btn.getAttribute('data-view') === activeViewMode);
+            const isAct = btn.getAttribute('data-view') === activeViewMode;
+            btn.classList.toggle('is-active', isAct);
+            if (typeof btn.setAttribute === 'function') {
+              btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+            }
           });
           if (activeViewMode === 'list') {
-            renderClassListTable();
+            if (gridEl) gridEl.classList.add('is-hidden');
+            if (listEl) listEl.classList.remove('is-hidden');
+            renderClassListTable(true);
+            if (modeChanged) playSmoothTransition(listEl);
           } else {
+            if (listEl) listEl.classList.add('is-hidden');
+            if (gridEl) gridEl.classList.remove('is-hidden');
             renderTimetableGrid();
+            if (modeChanged) playSmoothTransition(gridEl);
           }
         }
         window.switchClassViewMode = switchClassViewMode;
@@ -2100,9 +2391,21 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         async function syncAllClassesFromMysql() {
           try {
             const res = await fetch('/api/classes', { cache: 'no-store' });
-            if (!res.ok) return;
-            const result = await res.json();
-            if (result && result.success && Array.isArray(result.data)) {
+            let result = null;
+            try { result = await res.json(); } catch (_) { result = null; }
+            if (res.status === 503) {
+              const dbMsg = (result && result.message) || 'Không thể tải danh sách lớp học từ Cơ sở dữ liệu MySQL. Vui lòng kiểm tra kết nối XAMPP.';
+              showTimetableAlert(dbMsg);
+              showToast(dbMsg, 'error');
+              return;
+            }
+            if (!res.ok || !result || !result.success) {
+              const errMsg = (result && result.message) || 'Không thể tải danh sách lớp học. Vui lòng thử tải lại trang.';
+              showTimetableAlert(errMsg);
+              showToast(errMsg, 'error');
+              return;
+            }
+            if (Array.isArray(result.data)) {
               window.__GS_CLASSES = normalizeClientClasses(result.data);
               if (Array.isArray(result.branches)) {
                 window.__GS_BRANCHES = result.branches;
@@ -2110,9 +2413,13 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
               syncBranchCountUI(window.__GS_BRANCHES);
               refreshInstructorFilterOptions();
               renderTimetableGrid();
-              renderClassListTable();
+              renderClassListTable(activeViewMode === 'list');
             }
-          } catch (_) {}
+          } catch (_) {
+            const netMsg = 'Không thể tải danh sách lớp học từ Cơ sở dữ liệu MySQL. Vui lòng kiểm tra kết nối XAMPP.';
+            showTimetableAlert(netMsg);
+            showToast(netMsg, 'error');
+          }
         }
 
         function normalizeClientClasses(list) {
@@ -2914,26 +3221,27 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           const iSel = document.getElementById('ttFilterInstructor');
           const tSel = document.getElementById('ttFilterTimeRange');
 
+          const onFilterChange = () => {
+            renderTimetableGrid();
+            renderClassListTable(activeViewMode === 'list');
+            playSmoothTransition(
+              activeViewMode === 'list'
+                ? document.getElementById('classListSection')
+                : document.getElementById('ttGridInner')
+            );
+          };
+
           if (bSel && !bSel.dataset.bound) {
             bSel.dataset.bound = '1';
-            bSel.addEventListener('change', () => {
-              renderTimetableGrid();
-              renderClassListTable();
-            });
+            bSel.addEventListener('change', onFilterChange);
           }
           if (iSel && !iSel.dataset.bound) {
             iSel.dataset.bound = '1';
-            iSel.addEventListener('change', () => {
-              renderTimetableGrid();
-              renderClassListTable();
-            });
+            iSel.addEventListener('change', onFilterChange);
           }
           if (tSel && !tSel.dataset.bound) {
             tSel.dataset.bound = '1';
-            tSel.addEventListener('change', () => {
-              renderTimetableGrid();
-              renderClassListTable();
-            });
+            tSel.addEventListener('change', onFilterChange);
           }
 
           if (window.__GS_TIMETABLE_CLOCK_TIMER) {
