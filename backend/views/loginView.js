@@ -1,11 +1,49 @@
-// Đây là code để hiển thị / xử lý màn hình Đăng nhập Web Quản trị (/project/login) bố cục chia đôi toàn màn hình 100vw x 100vh
-// Cách code hoạt động: Sử dụng thẻ canvas render từng khung hình của Live Video nền để triệt tiêu 100% nút nổi Tải video của tiện ích IDM, hiển thị Logo_White.png chìm ở trung tâm bằng mix-blend-mode screen; nửa phải là khung đăng nhập tối giản chuẩn enterprise với dòng thông báo lỗi đỏ mảnh đặt ngay dưới ô mật khẩu, kèm viền đỏ và rung nhẹ 280ms, tự xóa lỗi khi nhập lại
-// Test case: TC01 - Bố cục chia đôi tràn viền 100vw x 100vh với Canvas chống IDM
-// Test case: TC02 - Logo ẩn hòa trộn tinh tế ở trung tâm video, xóa logo mờ ở góc trên trái
-// Test case: TC03 - Thông báo sai tài khoản/mật khẩu tối giản chuẩn enterprise, không hộp hồng AI Vibe
-// Error Message 1: "Vui lòng nhập đầy đủ tên tài khoản và mật khẩu!"
-// Error Message 2: "Tài khoản hoặc mật khẩu không chính xác."
+// Đây là code để hiển thị họa tiết nền Inline SVG mũi tên nhận diện thương hiệu Gays Station bên dưới form đăng nhập
+// Cách code hoạt động: Mô phỏng đúng góc vát chéo 51 độ và đầu mũi tên sắc gọn của logo GS bằng dải chuyển sắc #EBF5FF về #FFFFFF, viền song song #0088FF mảnh 1.5px và mảng vát phụ mờ ở góc dưới trái
+function renderBrandArrowMotifSvg() {
+  return `<div class="login-brand-motif" aria-hidden="true">
+    <svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMid slice" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="gsHeroArrowFill" x1="748" y1="58" x2="495" y2="395" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#EBF5FF" stop-opacity="0.96" />
+          <stop offset="45%" stop-color="#0088FF" stop-opacity="0.065" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="gsHeroSlipstream" x1="790" y1="15" x2="540" y2="335" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0088FF" stop-opacity="0.05" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="gsArrowStrokePrimary" x1="772" y1="28" x2="555" y2="365" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0088FF" stop-opacity="0.17" />
+          <stop offset="68%" stop-color="#0088FF" stop-opacity="0.12" />
+          <stop offset="100%" stop-color="#0088FF" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="gsArrowStrokeSecondary" x1="732" y1="16" x2="508" y2="290" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0088FF" stop-opacity="0.13" />
+          <stop offset="100%" stop-color="#0088FF" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="gsCornerAccentFill" x1="0" y1="1000" x2="170" y2="790" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0088FF" stop-opacity="0.055" />
+          <stop offset="60%" stop-color="#EBF5FF" stop-opacity="0.55" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+        </linearGradient>
+        <linearGradient id="gsCornerAccentStroke" x1="20" y1="960" x2="166" y2="774" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#0088FF" stop-opacity="0.14" />
+          <stop offset="100%" stop-color="#0088FF" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path d="M640 0 L800 0 L800 190 L575 462 L520 462 Z" fill="url(#gsHeroSlipstream)" />
+      <path d="M552 102 L748 58 L737 240 L682 195 L544 362 Q516 396 484 404 Q542 374 542 322 L542 220 L604 145 Z" fill="url(#gsHeroArrowFill)" />
+      <path d="M532 82 L772 28 L759 252 M704 208 L568 372" stroke="url(#gsArrowStrokePrimary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="6" />
+      <path d="M510 64 L732 14 M726 276 L618 406" stroke="url(#gsArrowStrokeSecondary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="6" />
+      <path d="M58 818 L148 798 L143 882 L118 862 L24 976 L-16 1008 L-16 942 L54 858 L82 838 Z" fill="url(#gsCornerAccentFill)" />
+      <path d="M42 802 L166 774 L160 872" stroke="url(#gsCornerAccentStroke)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="6" />
+    </svg>
+  </div>`;
+}
 
+// Đây là code để hiển thị và xử lý màn hình Đăng nhập Web Quản trị (/project/login) bố cục chia đôi toàn màn hình 100vw x 100vh
+// Cách code hoạt động: Nửa trái vẽ Live Video lên thẻ canvas chống nút tải IDM kèm Logo_White.png hòa trộn screen; nửa phải đặt họa tiết nền SVG mũi tên GS (z-index: 0) chìm dưới form đăng nhập và dòng bản quyền (z-index: 1)
 function renderLoginPage(errorMessage = '') {
   return `<!DOCTYPE html>
 <html lang="vi">
@@ -45,7 +83,6 @@ function renderLoginPage(errorMessage = '') {
       -webkit-font-smoothing: antialiased;
     }
 
-    
     .login-split-screen {
       width: 100vw;
       height: 100vh;
@@ -57,7 +94,6 @@ function renderLoginPage(errorMessage = '') {
       background: #FFFFFF;
     }
 
-    
     .login-media-panel {
       position: relative;
       width: 100%;
@@ -66,7 +102,6 @@ function renderLoginPage(errorMessage = '') {
       background: #0B192C;
     }
 
-    
     .live-bg-canvas {
       position: absolute;
       top: 0;
@@ -90,7 +125,6 @@ function renderLoginPage(errorMessage = '') {
       }
     }
 
-    
     .live-bg-video {
       position: fixed !important;
       width: 1px !important;
@@ -101,7 +135,6 @@ function renderLoginPage(errorMessage = '') {
       left: -9999px;
     }
 
-    
     .media-scrim {
       position: absolute;
       inset: 0;
@@ -110,7 +143,6 @@ function renderLoginPage(errorMessage = '') {
       background: linear-gradient(160deg, rgba(11, 25, 44, 0.22) 0%, rgba(0, 72, 148, 0.12) 48%, rgba(9, 17, 30, 0.38) 100%);
     }
 
-    
     .media-watermark-logo {
       position: absolute;
       top: 50%;
@@ -140,7 +172,6 @@ function renderLoginPage(errorMessage = '') {
       }
     }
 
-    
     .media-corner-bottom {
       position: absolute;
       bottom: 32px;
@@ -166,7 +197,6 @@ function renderLoginPage(errorMessage = '') {
       margin-top: 2px;
     }
 
-    
     .login-form-panel {
       background: #FFFFFF;
       height: 100vh;
@@ -176,13 +206,33 @@ function renderLoginPage(errorMessage = '') {
       justify-content: center;
       padding: 48px;
       position: relative;
+      overflow: hidden;
       border-left: 1px solid #F1F5F9;
       box-sizing: border-box;
+    }
+
+    .login-brand-motif {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+    }
+
+    .login-brand-motif svg {
+      width: 100%;
+      height: 100%;
+      display: block;
     }
 
     .login-form-wrapper {
       width: 100%;
       max-width: 360px;
+      position: relative;
+      z-index: 1;
     }
 
     .login-form-header {
@@ -206,7 +256,6 @@ function renderLoginPage(errorMessage = '') {
       line-height: 1.5;
     }
 
-    
     .form-group {
       margin-bottom: 16px;
     }
@@ -300,8 +349,9 @@ function renderLoginPage(errorMessage = '') {
       height: 18px;
     }
 
-    
     .login-inline-error, .error-banner {
+      position: relative;
+      z-index: 2;
       min-height: 20px;
       margin-top: 8px;
       font-size: 12.5px;
@@ -313,7 +363,6 @@ function renderLoginPage(errorMessage = '') {
       transition: opacity 0.2s ease;
     }
 
-    
     .btn-submit {
       width: 100%;
       height: 46px;
@@ -341,10 +390,10 @@ function renderLoginPage(errorMessage = '') {
       transform: scale(0.99);
     }
 
-    
     .login-footer-copy {
       position: absolute;
       bottom: 24px;
+      z-index: 1;
       font-size: 12px;
       color: #94A3B8;
       text-align: center;
@@ -385,6 +434,8 @@ function renderLoginPage(errorMessage = '') {
     </div>
 
     <div class="login-form-panel">
+      ${renderBrandArrowMotifSvg()}
+
       <div class="login-form-wrapper">
         <div class="login-form-header">
           <h1 class="login-form-title">Đăng nhập</h1>
@@ -587,7 +638,7 @@ function renderLoginPage(errorMessage = '') {
       const password = document.getElementById('password').value.trim();
 
       if (!username || !password) {
-        showError('Vui lòng nhập đầy đủ tên tài khoản và mật khẩu!');
+        showError('Vui lòng nhập đầy đủ tài khoản và mật khẩu.');
         return;
       }
 

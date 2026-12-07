@@ -75,6 +75,7 @@ export default function AccountScreen() {
     colors,
     t,
     userProfile,
+    unreadNotificationCount,
     logout
   } = useApp();
 
@@ -193,7 +194,7 @@ export default function AccountScreen() {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }, activeTab === 'contract' && styles.navItemTextActive]}>{t('navContract')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/workout')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'workout' ? 'watch' : 'watch-outline'} size={23} color={activeTab === 'workout' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
-            }, activeTab === 'workout' && styles.navItemTextActive]}>{t('navWorkout')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/notifications')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'notifications' ? 'notifications' : 'notifications-outline'} size={23} color={activeTab === 'notifications' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /><View style={styles.navBadge}><Text style={styles.navBadgeText}>11</Text></View></View><Text style={[styles.navItemText, {
+            }, activeTab === 'workout' && styles.navItemTextActive]}>{t('navWorkout')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/notifications')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'notifications' ? 'notifications' : 'notifications-outline'} size={23} color={activeTab === 'notifications' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} />{unreadNotificationCount > 0 ? <View style={styles.navBadge}><Text style={styles.navBadgeText}>{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</Text></View> : null}</View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }, activeTab === 'notifications' && styles.navItemTextActive]}>{t('navNotifications')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => {}} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'account' ? 'person' : 'person-outline'} size={23} color={activeTab === 'account' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
