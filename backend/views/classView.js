@@ -26,8 +26,8 @@ function normalizeClassesForView(classes = []) {
   }));
 }
 
-// Đây là code để render trang Quản lý Lớp học & Đặt lịch (/project/classes) với lưới lịch tuần phân biệt ngày quá khứ/hôm nay, chỉ báo giờ 06:00-22:00 và tự thu gọn 10:00-16:30 khi trống
-// Cách code hoạt động: Tính toán dữ liệu lớp học từ MySQL, phân trạng thái ngày theo YYYY-MM-DD, chặn kéo thả vào ngày quá khứ, ẩn vạch chỉ giờ ngoài 06:00-22:00 và mặc định thu gọn khung thấp điểm 10:00-16:30
+// Đây là code để render trang Quản lý Lớp học & Đặt lịch (/project/classes) với thanh công cụ chống chồng chéo, phân màu 3 nhóm ngày và bộ lọc 4 khung giờ trực tiếp
+// Cách code hoạt động: Cấu hình thanh công cụ flex-wrap co giãn không đè chữ, phân biệt cột ngày đã qua (đỏ mờ), hôm nay (xanh dương nhạt) và tương lai (xanh lá nhạt), đồng thời lọc trực tiếp theo 4 khung giờ Cả ngày / Ca Sáng / Ca Chiều / Ca Tối
 function renderClassPage(classes = [], bookings = [], branches = [], currentUser = null) {
   const isStaff = Boolean(currentUser && currentUser.role && currentUser.role.startsWith('STAFF_'));
   const normalizedClasses = normalizeClassesForView(classes);
@@ -57,8 +57,8 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
   const totalMaxInit = normalizedClasses.reduce((s, c) => s + c.maxSlots, 0);
   const avgPctInit = totalMaxInit > 0 ? Math.round((totalCurInit / totalMaxInit) * 100) : 0;
 
-  // Đây là code để định nghĩa giao diện CSS Clean Light Mode và cấu trúc HTML cho lưới lịch tuần, bảng danh sách và lịch hẹn trên /project/classes
-  // Cách code hoạt động: Tô nền xanh #EBF5FF/#F5FAFF cho cột Hôm nay, nền đỏ nhạt #FEF2F2/#FFF5F5 và làm mờ thẻ lớp (opacity 0.72) ở cột ngày đã qua, đồng thời tạo lớp phủ cảnh báo chặn thả lịch quá khứ
+  // Đây là code để định nghĩa giao diện CSS Clean Light Mode và cấu trúc HTML cho thanh công cụ lọc, lưới lịch tuần 3 màu trạng thái ngày và bảng danh sách
+  // Cách code hoạt động: Dùng flexbox có flex-wrap: wrap cho .tt-toolbar cùng flex-shrink: 0 cho dropdown giờ và nút Mở rộng/Thu gọn, kết hợp class .is-past (đỏ mờ), .is-today (xanh dương nhạt) và .is-future (xanh lá nhạt) trên cột lịch tuần
   const content = `
     <style>
       .admin-main {
@@ -111,33 +111,41 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-toolbar {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
-        gap: 10px;
-        padding: 10px 14px;
+        gap: 8px;
+        padding: 10px 12px;
         border-bottom: 1px solid #E2E8F0;
         background: #FFFFFF;
-        flex-wrap: nowrap;
-        overflow-x: auto;
       }
 
       .tt-filters-row {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
-        flex: 1;
+        flex: 0 1 auto;
         min-width: 0;
       }
 
       .tt-filter-group {
-        display: flex;
+        display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         background: #F5F6F8;
         border: 1px solid #E2E8F0;
         border-radius: 8px;
-        padding: 4px 10px;
+        padding: 0 8px;
         height: 34px;
+        flex-shrink: 0;
+        box-sizing: border-box;
+      }
+
+      .tt-filter-group--time {
+        flex-shrink: 0;
+        white-space: nowrap;
+        width: auto;
       }
 
       .tt-filter-icon {
@@ -148,25 +156,42 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
       .tt-filter-select {
         border: none;
         background: transparent;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 600;
         color: #0F172A;
         font-family: inherit;
         outline: none;
         cursor: pointer;
-        max-width: 200px;
+        max-width: 168px;
+        text-overflow: ellipsis;
+      }
+
+      #ttFilterTimeRange {
+        flex-shrink: 0;
+        white-space: nowrap;
+        width: auto;
+        max-width: none;
       }
 
       .tt-actions-row {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 8px;
         flex-shrink: 0;
       }
 
+      .tt-actions-row .btn-primary {
+        height: 34px;
+        padding: 0 11px;
+        font-size: 12.5px;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
       .tt-offpeak-collapse-btn {
         height: 34px;
-        padding: 0 10px;
+        padding: 0 9px;
         border-radius: 8px;
         border: 1px solid #E2E8F0;
         background: #FFFFFF;
@@ -178,7 +203,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         display: none;
         align-items: center;
         gap: 5px;
+        flex-shrink: 0;
         white-space: nowrap;
+        width: auto;
+        box-sizing: border-box;
       }
 
       .tt-offpeak-collapse-btn:hover {
@@ -195,21 +223,22 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         border-radius: 9px;
         padding: 3px;
         gap: 2px;
+        flex-shrink: 0;
       }
 
       .tt-seg-btn {
         border: none;
         background: transparent;
         color: #64748B;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 600;
         font-family: inherit;
-        padding: 5px 11px;
+        padding: 5px 9px;
         border-radius: 7px;
         cursor: pointer;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
+        gap: 5px;
         white-space: nowrap;
         transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
       }
@@ -256,6 +285,25 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
       }
 
       .tt-inline-alert.is-visible {
+        display: flex;
+      }
+
+      .tt-filter-empty-notice {
+        display: none;
+        align-items: center;
+        gap: 8px;
+        margin: 10px 14px 0;
+        padding: 9px 14px;
+        background: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-left: 3px solid #0088FF;
+        border-radius: 8px;
+        color: #475569;
+        font-size: 12.5px;
+        font-weight: 600;
+      }
+
+      .tt-filter-empty-notice.is-visible {
         display: flex;
       }
 
@@ -344,6 +392,11 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         border-top: 1px solid #FCA5A5;
       }
 
+      .tt-day-header-cell.is-future {
+        background: #F0FDF4;
+        border-top: 1px solid #86EFAC;
+      }
+
       .tt-day-name-row {
         display: flex;
         align-items: center;
@@ -362,6 +415,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-day-header-cell.is-past .tt-day-name-row {
         color: #B91C1C;
+      }
+
+      .tt-day-header-cell.is-future .tt-day-name-row {
+        color: #166534;
       }
 
       .tt-today-badge {
@@ -392,6 +449,11 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-day-header-cell.is-past .tt-day-date-sub {
         color: #B91C1C;
+        font-weight: 600;
+      }
+
+      .tt-day-header-cell.is-future .tt-day-date-sub {
+        color: #166534;
         font-weight: 600;
       }
 
@@ -472,6 +534,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
       .tt-day-col.is-past-col {
         background: #FFF5F5;
+      }
+
+      .tt-day-col.is-future-col {
+        background: #F7FEF9;
       }
 
       .tt-day-col.is-past-col .tt-session-card:not(.is-dragging) {
@@ -1029,16 +1095,16 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
             </select>
           </div>
 
-          <div class="tt-filter-group" title="Chọn khung giờ hiển thị">
+          <div class="tt-filter-group tt-filter-group--time" title="Chọn khung giờ hiển thị">
             <svg class="tt-filter-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="12" cy="12" r="10"></circle>
               <polyline points="12 6 12 12 16 14"></polyline>
             </svg>
             <select id="ttFilterTimeRange" class="tt-filter-select">
-              <option value="day" selected>Cả ngày 06:00 - 22:00</option>
-              <option value="extended">Ca tối 22:00 - 06:00 (24h)</option>
-              <option value="night_only">Chỉ Ca tối 22:00 - 06:00</option>
-              <option value="header_shift">Theo Ca trên Header</option>
+              <option value="all_day" selected>Cả ngày (06:00 - 22:00)</option>
+              <option value="morning">Ca Sáng (06:00 - 12:00)</option>
+              <option value="afternoon">Ca Chiều (12:00 - 18:00)</option>
+              <option value="evening">Ca Tối (18:00 - 22:00)</option>
             </select>
           </div>
         </div>
@@ -1104,6 +1170,15 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           <span id="ttInlineAlertText"></span>
         </div>
         <button type="button" class="tt-inline-alert-close" onclick="hideTimetableAlert()" aria-label="Đóng thông báo">&times;</button>
+      </div>
+
+      <div id="ttFilterEmptyNotice" class="tt-filter-empty-notice" role="status">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#0088FF" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="12" y1="16" x2="12" y2="12"></line>
+          <line x1="12" y1="8" x2="12.01" y2="8"></line>
+        </svg>
+        <span id="ttFilterEmptyNoticeText"></span>
       </div>
 
       <div id="timetableGridView">
@@ -1378,8 +1453,8 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
     </div>
   `;
 
-  // Đây là code để điều phối tương tác client cho lưới lịch tuần: so sánh ngày YYYY-MM-DD, ẩn vạch chỉ giờ ngoài 06:00-22:00, mặc định thu gọn 10:00-16:30 khi trống và chặn kéo thả sang ngày đã qua
-  // Cách code hoạt động: Tạo bản đồ ngày thực tế getCurrentWeekMeta(), kiểm tra OFF_PEAK_END_MIN = 990 (16:30), giới hạn computeCurrentTimeLineTop() trong 06:00-22:00 và kiểm tra data-day-state trước khi gọi API cập nhật MySQL
+  // Đây là code để điều phối tương tác client cho bộ lọc 4 khung giờ, phân màu 3 nhóm ngày, ẩn vạch chỉ giờ ngoài 06:00-22:00 và kéo thả lưu MySQL
+  // Cách code hoạt động: Gỡ bỏ hoàn toàn phụ thuộc Theo Ca trên Header, lọc lớp theo TIME_RANGE_CONFIG ở cả Lưới tuần và Danh sách, tô màu is-past/is-today/is-future và giữ thao tác kéo thả bình thường ở cột tương lai xanh lá
   const scripts = `
     <script>
       (function() {
@@ -1391,6 +1466,12 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         const COLLAPSED_BAND_HEIGHT = 30;
         const OFF_PEAK_START_MIN = 600;
         const OFF_PEAK_END_MIN = 990;
+        const TIME_RANGE_CONFIG = {
+          all_day: { startMin: 360, endMin: 1320, label: 'Cả ngày (06:00 - 22:00)' },
+          morning: { startMin: 360, endMin: 720, label: 'Ca Sáng (06:00 - 12:00)' },
+          afternoon: { startMin: 720, endMin: 1080, label: 'Ca Chiều (12:00 - 18:00)' },
+          evening: { startMin: 1080, endMin: 1320, label: 'Ca Tối (18:00 - 22:00)' }
+        };
         const DAYS_ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
         const DAY_LABELS = {
           mon: 'Thứ 2',
@@ -1507,16 +1588,21 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
         }
         window.toggleOffPeakBand = toggleOffPeakBand;
 
-        function getVisibleSlots(filteredClasses) {
+        function getSelectedTimeRangeKey() {
           const modeEl = document.getElementById('ttFilterTimeRange');
-          const mode = modeEl ? modeEl.value : 'day';
-          const activeShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+          const val = modeEl ? modeEl.value : 'all_day';
+          return TIME_RANGE_CONFIG[val] ? val : 'all_day';
+        }
+
+        function getVisibleSlots(filteredClasses) {
+          const rangeKey = getSelectedTimeRangeKey();
+          const rangeCfg = TIME_RANGE_CONFIG[rangeKey] || TIME_RANGE_CONFIG.all_day;
           const hasOffPeak = checkHasOffPeakSessions(filteredClasses);
           const slots = [];
 
           const collapseBtn = document.getElementById('ttBtnCollapseOffPeak');
           if (collapseBtn) {
-            const showToggleControl = activeViewMode === 'grid' && (mode === 'day' || mode === 'extended') && !hasOffPeak;
+            const showToggleControl = activeViewMode === 'grid' && rangeKey === 'all_day' && !hasOffPeak;
             collapseBtn.style.display = showToggleControl ? 'inline-flex' : 'none';
             const txtEl = document.getElementById('ttBtnCollapseOffPeakText');
             const iconEl = document.getElementById('ttBtnCollapseOffPeakIcon');
@@ -1537,13 +1623,12 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                 slotMin: m,
                 endMin: m + 30,
                 label: minutesToHHMM(m),
-                height: SLOT_HEIGHT,
-                isNightOrder: m >= 1320 || m < 360
+                height: SLOT_HEIGHT
               });
             }
           };
 
-          if (mode === 'extended') {
+          if (rangeKey === 'all_day') {
             if (!hasOffPeak && !offPeakExpanded) {
               pushRange(360, OFF_PEAK_START_MIN);
               slots.push({
@@ -1551,41 +1636,14 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                 slotMin: OFF_PEAK_START_MIN,
                 endMin: OFF_PEAK_END_MIN,
                 label: '10:00–16:30',
-                height: COLLAPSED_BAND_HEIGHT,
-                isNightOrder: false
-              });
-              pushRange(OFF_PEAK_END_MIN, 1440);
-            } else {
-              pushRange(360, 1440);
-            }
-            pushRange(0, 360);
-          } else if (mode === 'night_only') {
-            pushRange(1320, 1440);
-            pushRange(0, 360);
-          } else if (mode === 'header_shift') {
-            if (activeShift === 'afternoon') {
-              pushRange(840, 1320);
-            } else if (activeShift === 'night' || activeShift === 'evening') {
-              pushRange(1320, 1440);
-              pushRange(0, 360);
-            } else {
-              pushRange(360, 840);
-            }
-          } else {
-            if (!hasOffPeak && !offPeakExpanded) {
-              pushRange(360, OFF_PEAK_START_MIN);
-              slots.push({
-                type: 'collapsed',
-                slotMin: OFF_PEAK_START_MIN,
-                endMin: OFF_PEAK_END_MIN,
-                label: '10:00–16:30',
-                height: COLLAPSED_BAND_HEIGHT,
-                isNightOrder: false
+                height: COLLAPSED_BAND_HEIGHT
               });
               pushRange(OFF_PEAK_END_MIN, 1320);
             } else {
               pushRange(360, 1320);
             }
+          } else {
+            pushRange(rangeCfg.startMin, rangeCfg.endMin);
           }
 
           let accTop = 0;
@@ -1599,24 +1657,36 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           return slots;
         }
 
-        function isSlotInHeaderShift(slotMin) {
-          const activeShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
-          if (activeShift === 'afternoon') return slotMin >= 840 && slotMin < 1320;
-          if (activeShift === 'night' || activeShift === 'evening') return slotMin >= 1320 || slotMin < 360;
-          return slotMin >= 360 && slotMin < 840;
-        }
-
         function getFilteredClasses() {
           const branchSel = document.getElementById('ttFilterBranch');
           const instSel = document.getElementById('ttFilterInstructor');
           const branchId = branchSel ? branchSel.value : 'all';
           const instVal = instSel ? instSel.value : 'all';
+          const rangeKey = getSelectedTimeRangeKey();
+          const rangeCfg = TIME_RANGE_CONFIG[rangeKey] || TIME_RANGE_CONFIG.all_day;
 
-          return (window.__GS_CLASSES || []).filter((cls) => {
+          const matched = [];
+          (window.__GS_CLASSES || []).forEach((cls) => {
             const matchBranch = branchId === 'all' || String(cls.branchId) === String(branchId) || String(cls.branch) === String(branchId);
             const matchInst = instVal === 'all' || String(cls.instructor || '').trim() === String(instVal).trim();
-            return matchBranch && matchInst;
+            if (!matchBranch || !matchInst) return;
+
+            const allScheds = Array.isArray(cls.schedules) ? cls.schedules : [];
+            if (rangeKey === 'all_day') {
+              matched.push({ ...cls, schedules: allScheds });
+              return;
+            }
+
+            const matchedScheds = allScheds.filter((sc) => {
+              const sMin = toMinutes(sc.startTime);
+              const eMin = toMinutes(sc.endTime);
+              return sMin < rangeCfg.endMin && eMin > rangeCfg.startMin;
+            });
+            if (matchedScheds.length > 0) {
+              matched.push({ ...cls, schedules: matchedScheds });
+            }
           });
+          return matched;
         }
 
         function refreshInstructorFilterOptions() {
@@ -1741,12 +1811,31 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
           const nowRef = new Date();
           const weekMeta = getCurrentWeekMeta(nowRef);
+          const rangeKey = getSelectedTimeRangeKey();
+          const rangeCfg = TIME_RANGE_CONFIG[rangeKey] || TIME_RANGE_CONFIG.all_day;
           const slots = getVisibleSlots(filteredClasses);
+
+          const emptyNoticeEl = document.getElementById('ttFilterEmptyNotice');
+          const emptyNoticeTxt = document.getElementById('ttFilterEmptyNoticeText');
+          const totalFilteredSessions = filteredClasses.reduce(
+            (sum, c) => sum + (Array.isArray(c.schedules) ? c.schedules.length : 0),
+            0
+          );
+          if (emptyNoticeEl) {
+            if (totalFilteredSessions === 0) {
+              if (emptyNoticeTxt) {
+                emptyNoticeTxt.innerText = 'Không có lớp học nào trong khung giờ ' + rangeCfg.label + ' phù hợp với bộ lọc hiện tại.';
+              }
+              emptyNoticeEl.classList.add('is-visible');
+            } else {
+              emptyNoticeEl.classList.remove('is-visible');
+            }
+          }
 
           headersEl.innerHTML = '<div class="tt-corner-cell">Khung giờ</div>' +
             DAYS_ORDER.map((d) => {
               const meta = weekMeta.byDay[d];
-              const stateCls = meta.isToday ? 'is-today' : (meta.isPast ? 'is-past' : '');
+              const stateCls = meta.isToday ? 'is-today' : (meta.isPast ? 'is-past' : 'is-future');
               const badgeHtml = meta.isToday ? '<span class="tt-today-badge">Hôm nay</span>' : '';
               return '<div class="tt-day-header-cell ' + stateCls + '" data-day="' + d + '" data-iso-date="' + meta.isoDate + '" data-day-state="' + meta.state + '">' +
                 '<div class="tt-day-name-row"><span>' + DAY_LABELS[d] + '</span>' + badgeHtml + '</div>' +
@@ -1760,8 +1849,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                 return '<div class="tt-time-label-cell is-collapsed-band" title="Nhấn hàng này để mở rộng giờ thấp điểm 10:00 - 16:30">' + escapeHtml(s.label) + '</div>';
               }
               const isHour = s.slotMin % 60 === 0;
-              const inShift = isSlotInHeaderShift(s.slotMin);
-              return '<div class="tt-time-label-cell ' + (isHour ? 'is-hour-mark' : 'is-half-hour') + ' ' + (inShift ? 'is-active-shift' : '') + '">' + s.label + '</div>';
+              return '<div class="tt-time-label-cell ' + (isHour ? 'is-hour-mark' : 'is-half-hour') + '">' + s.label + '</div>';
             }).join('') +
           '</div>';
 
@@ -1771,21 +1859,26 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           filteredClasses.forEach((cls) => {
             (cls.schedules || []).forEach((sc) => {
               if (!sessionsByDay[sc.dayOfWeek]) return;
-              const startMin = toMinutes(sc.startTime);
-              const endMin = toMinutes(sc.endTime);
-              const startSlot = findSlotForMinute(slots, startMin);
+              const actualStartMin = toMinutes(sc.startTime);
+              const actualEndMin = toMinutes(sc.endTime);
+              const clampedStartMin = Math.max(rangeCfg.startMin, actualStartMin);
+              const clampedEndMin = Math.min(rangeCfg.endMin, actualEndMin);
+              if (clampedEndMin <= clampedStartMin) return;
+              const startSlot = findSlotForMinute(slots, clampedStartMin);
               if (!startSlot) return;
-              const exactOffsetRatio = (startMin % 30) / 30;
+              const exactOffsetRatio = (clampedStartMin % 30) / 30;
               const topPx = Math.round(startSlot.top + exactOffsetRatio * startSlot.height) + 2;
-              const durMin = Math.max(30, endMin - startMin);
-              const durSlots = durMin / 30;
+              const durMin = Math.max(30, actualEndMin - actualStartMin);
+              const visualDurMin = Math.max(30, clampedEndMin - clampedStartMin);
+              const durSlots = visualDurMin / 30;
 
               sessionsByDay[sc.dayOfWeek].push({
                 cls,
                 sc,
-                startMin,
-                endMin,
+                startMin: clampedStartMin,
+                endMin: clampedEndMin,
                 durMin,
+                visualDurMin,
                 topPx,
                 durationSlots: durSlots
               });
@@ -1806,15 +1899,14 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
 
           const colsHtml = DAYS_ORDER.map((dayKey) => {
             const meta = weekMeta.byDay[dayKey];
-            const colStateCls = meta.isToday ? 'is-today-col' : (meta.isPast ? 'is-past-col' : '');
+            const colStateCls = meta.isToday ? 'is-today-col' : (meta.isPast ? 'is-past-col' : 'is-future-col');
             const slotRowsHtml = slots.map((s) => {
               if (s.type === 'collapsed') {
                 return '<div class="tt-slot-cell is-collapsed-band"></div>';
               }
               const isHour = s.slotMin % 60 === 0;
-              const inShift = isSlotInHeaderShift(s.slotMin);
               const clickableClass = window.__GS_IS_STAFF ? '' : 'is-clickable';
-              return '<div class="tt-slot-cell ' + (isHour ? 'is-hour-mark' : 'is-half-hour') + ' ' + (inShift ? 'is-active-shift' : '') + ' ' + clickableClass + '" data-day="' + dayKey + '" data-time="' + s.label + '"></div>';
+              return '<div class="tt-slot-cell ' + (isHour ? 'is-hour-mark' : 'is-half-hour') + ' ' + clickableClass + '" data-day="' + dayKey + '" data-time="' + s.label + '"></div>';
             }).join('');
 
             const laidOutCards = assignOverlapLanes(sessionsByDay[dayKey]);
@@ -1896,8 +1988,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           const tbody = document.getElementById('classListTbody');
           if (!tbody) return;
           const filteredClasses = getFilteredClasses();
+          const rangeCfg = TIME_RANGE_CONFIG[getSelectedTimeRangeKey()] || TIME_RANGE_CONFIG.all_day;
+          updateSummaryMetrics(filteredClasses);
           if (filteredClasses.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 32px; color: #64748B;">Không có lớp học phù hợp với bộ lọc hiện tại.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 32px; color: #64748B;">Không có lớp học nào trong khung giờ ' + escapeHtml(rangeCfg.label) + ' phù hợp với bộ lọc hiện tại.</td></tr>';
             const bar = document.querySelector('#classListSection .table-pagination-footer');
             if (bar) bar.innerHTML = '';
             return;
@@ -1973,11 +2067,13 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           });
 
           const durSlots = Math.max(1, Math.round(dragCtx.durMin / 30));
+          const minGridStart = realSlots[0].slotMin;
+          const maxGridEnd = realSlots[realSlots.length - 1].endMin;
           let startMin = chosen.slotMin;
           let endMin = startMin + dragCtx.durMin;
-          if (startMin < 1440 && endMin > 1440) {
-            endMin = 1440;
-            startMin = Math.max(360, endMin - dragCtx.durMin);
+          if (endMin > maxGridEnd) {
+            endMin = maxGridEnd;
+            startMin = Math.max(minGridStart, endMin - dragCtx.durMin);
           }
 
           const hasCollapsed = slots.some((s) => s.type === 'collapsed');
@@ -2173,9 +2269,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
                   const deltaSlots = Math.round(deltaY / SLOT_HEIGHT);
                   const nextDur = Math.max(30, origDur + deltaSlots * 30);
                   const hasCollapsedNow = slots.some((s) => s.type === 'collapsed');
+                  const rangeCfgNow = TIME_RANGE_CONFIG[getSelectedTimeRangeKey()] || TIME_RANGE_CONFIG.all_day;
                   const maxAllowedEnd = (hasCollapsedNow && startMin < OFF_PEAK_START_MIN)
                     ? OFF_PEAK_START_MIN
-                    : (startMin < 1440 ? 1440 : 360);
+                    : rangeCfgNow.endMin;
                   let nextEndMin = Math.min(maxAllowedEnd, startMin + nextDur);
                   if (nextEndMin - startMin < 30) nextEndMin = startMin + 30;
                   const nextEndStr = minutesToHHMM(nextEndMin);
@@ -2303,7 +2400,8 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
               const dayOfWeek = cell.getAttribute('data-day');
               const startTime = cell.getAttribute('data-time');
               const startMin = toMinutes(startTime);
-              const endTime = minutesToHHMM(Math.min(startMin < 1440 ? 1440 : 360, startMin + 60));
+              const rangeCfgNow = TIME_RANGE_CONFIG[getSelectedTimeRangeKey()] || TIME_RANGE_CONFIG.all_day;
+              const endTime = minutesToHHMM(Math.min(rangeCfgNow.endMin, startMin + 60));
               const selectedBranchId = document.getElementById('ttFilterBranch')?.value || 'all';
               const branchMatch = (window.__GS_BRANCHES || []).find((b) => String(b.id) === String(selectedBranchId));
               openAddClassModal({
@@ -2819,28 +2917,22 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           if (bSel && !bSel.dataset.bound) {
             bSel.dataset.bound = '1';
             bSel.addEventListener('change', () => {
-              if (activeViewMode === 'list') renderClassListTable();
-              else renderTimetableGrid();
+              renderTimetableGrid();
+              renderClassListTable();
             });
           }
           if (iSel && !iSel.dataset.bound) {
             iSel.dataset.bound = '1';
             iSel.addEventListener('change', () => {
-              if (activeViewMode === 'list') renderClassListTable();
-              else renderTimetableGrid();
+              renderTimetableGrid();
+              renderClassListTable();
             });
           }
           if (tSel && !tSel.dataset.bound) {
             tSel.dataset.bound = '1';
-            tSel.addEventListener('change', () => renderTimetableGrid());
-          }
-
-          if (!window.__GS_SHIFT_LISTENER_BOUND) {
-            window.__GS_SHIFT_LISTENER_BOUND = true;
-            window.addEventListener('shiftChanged', () => {
-              if (document.getElementById('ttGridBody')) {
-                renderTimetableGrid();
-              }
+            tSel.addEventListener('change', () => {
+              renderTimetableGrid();
+              renderClassListTable();
             });
           }
 
