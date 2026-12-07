@@ -1,4 +1,4 @@
-import React, { createContext, useState, useEffect, useContext } from "react";
+import React, { createContext, useState, useEffect, useContext, useMemo, useCallback, useRef } from "react";
 import { Platform } from "react-native";
 import { INITIAL_MOCK_DATABASE } from "./mockData";
 // 1. Đây là code để định nghĩa kho từ điển song ngữ Tiếng Việt (VI) và Tiếng Anh (EN)
@@ -745,11 +745,41 @@ export const DEFAULT_USER_PROFILE = {
   ...DEFAULT_SAMPLE_USER
 };
 
+// Đây là code để chuẩn hóa đối tượng mã giảm giá từ Cơ sở dữ liệu MySQL sang cấu trúc hiển thị song ngữ của App Hội viên
+// Cách code hoạt động: Ánh xạ loại giảm giá (percent/amount/fixed), hạn sử dụng, điều kiện đơn tối thiểu và tiêu đề song ngữ từ bảng vouchers MySQL
+export function mapVoucherFromMysql(v) {
+  if (!v) return null;
+  const isPercent = v.discountType === 'percent';
+  const rawVal = Number(v.discountValue ?? v.discountAmount ?? v.discountPercent ?? 0);
+  const minOrd = Number(v.minOrderAmount || 0);
+  const formattedVal = rawVal.toLocaleString('vi-VN');
+  const formattedMin = minOrd.toLocaleString('vi-VN');
+  const exp = v.expiryDate || '31/12/2026';
+  const maxDisc = v.code === 'GS3PLUS1' ? 100000 : Number(v.maxDiscount || 0);
+  return {
+    ...v,
+    discountType: isPercent ? 'percent' : 'fixed',
+    discountAmount: isPercent ? 0 : rawVal,
+    discountPercent: isPercent ? rawVal : 0,
+    maxDiscount: maxDisc,
+    minOrderAmount: minOrd,
+    expiryDate: exp,
+    remainingQuantity: v.remainingQuantity !== undefined ? Number(v.remainingQuantity) : 50,
+    titleVi: v.titleVi || v.title || (isPercent ? `Giảm ${rawVal}%${maxDisc ? ` (Tối đa ${maxDisc.toLocaleString('vi-VN')}đ)` : ''}` : `Giảm ${formattedVal}đ`),
+    titleEn: v.titleEn || (isPercent ? `${rawVal}% OFF${maxDisc ? ` (Max ${maxDisc.toLocaleString('en-US')}đ)` : ''}` : `${rawVal.toLocaleString('en-US')}đ OFF`),
+    descVi: v.descVi || v.description || (minOrd > 0 ? `Áp dụng cho đơn từ ${formattedMin}đ` : 'Áp dụng cho các gói tập tại Gays Station'),
+    descEn: v.descEn || v.description || (minOrd > 0 ? `Applicable for orders from ${minOrd.toLocaleString('en-US')}đ` : 'Applicable for packages at Gays Station'),
+    expiryVi: v.expiryVi || `HSD: ${exp}`,
+    expiryEn: v.expiryEn || `Exp: ${exp}`,
+    applicableNoteVi: v.applicableNoteVi || v.description || (minOrd > 0 ? `Áp dụng cho đơn hàng từ ${formattedMin}đ` : 'Áp dụng theo quy định của hệ thống')
+  };
+}
+
 // Tạo React Context cho toàn bộ ứng dụng
 const AppContext = createContext();
 
-// 1. Đây là code component Provider quản lý trạng thái Giao diện (Sáng/Tối), Ngôn ngữ (VI/EN), Chi nhánh phòng tập và Hồ sơ người dùng
-// 2. Cách code hoạt động: Sử dụng useState đồng bộ 2 chiều với localStorage trên Web; cung cấp toggleTheme, toggleLang, selectedBranch, setSelectedBranch, userProfile, updateUserProfile và hàm dịch thuật t() cho toàn ứng dụng
+// 1. Đây là code component Provider quản lý trạng thái Giao diện (Sáng/Tối), Ngôn ngữ (VI/EN), Chi nhánh phòng tập, Hồ sơ người dùng và Đồng bộ dữ liệu MySQL thời gian thực
+// 2. Cách code hoạt động: Đọc/ghi trực tiếp qua API /api/member/* kết nối XAMPP MySQL, lưu bộ đệm dự phòng vào localStorage khi mất kết nối và cung cấp các hàm CRUD thời gian thực cho toàn ứng dụng
 export function AppProvider({
   children
 }) {
@@ -817,10 +847,146 @@ export function AppProvider({
     };
   });
 
-  // 1. Đây là code để cập nhật thông tin hồ sơ hội viên và lưu ảnh Base64 vĩnh viễn vào bộ nhớ cục bộ
-  // 2. Cách code hoạt động: Tiếp nhận patch (chứa avatar/avatarUri dạng Base64), cập nhật tức thì vào state userProfile,
-  //    đồng bộ vào danh sách mockDb.members và lưu trữ vĩnh viễn vào localStorage để giữ nguyên sau khi tải lại trang (F5)
-  const updateUserProfile = patch => {
+  // Trạng thái lỗi đồng bộ API / kết nối MySQL (hiển thị gọn nhẹ không gây crash hoặc trắng màn hình)
+  const [apiSyncError, setApiSyncError] = useState(null);
+  const apiSyncErrorTimerRef = useRef(null);
+
+  // Đây là code để hiển thị thông báo lỗi mạng hoặc lỗi kết nối MySQL XAMPP gọn nhẹ
+  // Cách code hoạt động: Ghi thông báo tiếng Việt vào state apiSyncError và tự động ẩn sau durationMs
+  const reportApiSyncError = useCallback((msg, durationMs = 4500) => {
+    if (!msg) return;
+    setApiSyncError(msg);
+    if (apiSyncErrorTimerRef.current) {
+      clearTimeout(apiSyncErrorTimerRef.current);
+    }
+    apiSyncErrorTimerRef.current = setTimeout(() => {
+      setApiSyncError(null);
+    }, durationMs);
+  }, []);
+
+  const dismissApiSyncError = useCallback(() => {
+    if (apiSyncErrorTimerRef.current) {
+      clearTimeout(apiSyncErrorTimerRef.current);
+    }
+    setApiSyncError(null);
+  }, []);
+
+  // Đây là code để gửi yêu cầu HTTP JSON tới máy chủ Backend (/api/*) có kiểm soát timeout an toàn
+  // Cách code hoạt động: Sử dụng AbortController (mặc định 6000ms), xử lý riêng HTTP 503 mất kết nối MySQL XAMPP và lỗi mạng/timeout mà không làm sập ứng dụng
+  const fetchApiJson = useCallback(async (url, options = {}, timeoutMs = 6000) => {
+    if (typeof fetch === 'undefined') {
+      return { ok: false, status: 0, message: 'Môi trường không hỗ trợ fetch.' };
+    }
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const response = await fetch(url, {
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options.headers || {})
+        },
+        ...options,
+        signal: controller ? controller.signal : options.signal
+      });
+      if (timer) clearTimeout(timer);
+      let json = null;
+      try {
+        json = await response.json();
+      } catch (_) {
+        json = null;
+      }
+      if (response.status === 503) {
+        const offlineMsg = (json && json.message) || 'Không thể kết nối Cơ sở dữ liệu MySQL trên XAMPP. Vui lòng bật MySQL ở cổng 3306 và thử lại.';
+        reportApiSyncError(offlineMsg, 5000);
+        return { ok: false, status: 503, message: offlineMsg, field: json?.field, errorCode: json?.errorCode || 'MYSQL_OFFLINE' };
+      }
+      if (!response.ok || (json && json.success === false)) {
+        return {
+          ok: false,
+          status: response.status,
+          message: (json && json.message) || `Yêu cầu không thành công (${response.status}).`,
+          field: json?.field,
+          errorCode: json?.errorCode,
+          data: json?.data
+        };
+      }
+      return { ok: true, status: response.status, message: json?.message, data: json?.data ?? json };
+    } catch (err) {
+      if (timer) clearTimeout(timer);
+      const isTimeout = err && err.name === 'AbortError';
+      const netMsg = isTimeout
+        ? 'Kết nối tới máy chủ quá thời gian chờ. Đang giữ nguyên dữ liệu hiện tại.'
+        : 'Không thể kết nối máy chủ API. Đang hiển thị dữ liệu gần nhất.';
+      reportApiSyncError(netMsg, 4000);
+      return { ok: false, status: 0, isNetworkError: true, message: netMsg };
+    }
+  }, [reportApiSyncError]);
+
+  // Đây là code để tự động nạp và đồng bộ toàn bộ dữ liệu thực tế từ MySQL (GET /api/member/bootstrap)
+  // Cách code hoạt động: Gọi API /api/member/bootstrap, cập nhật userProfile (giữ nguyên avatar Base64 cục bộ nếu có) và mockDb, đồng thời lưu cache vào localStorage
+  const isRefreshingRef = useRef(false);
+  const refreshMysqlData = useCallback(async (silent = false) => {
+    if (typeof window === 'undefined' || isRefreshingRef.current) return false;
+    isRefreshingRef.current = true;
+    try {
+      const res = await fetchApiJson('/api/member/bootstrap', { method: 'GET' }, 6000);
+      if (!res.ok || !res.data) {
+        if (silent) {
+          // Giữ lại thông báo 503 nếu MySQL offline
+        }
+        return false;
+      }
+      const d = res.data;
+      if (d.member) {
+        setUserProfile(prev => {
+          const localAvatar = prev?.avatar || prev?.avatarUri || null;
+          const serverAvatar = d.member.avatar || d.member.avatarUri || null;
+          const finalAv = serverAvatar || localAvatar || null;
+          const nextProfile = {
+            ...prev,
+            ...d.member,
+            id: d.member.id || prev?.id || 'WTDCC00197642',
+            memberId: d.member.memberId || d.member.id || prev?.memberId || 'WTDCC00197642',
+            height: d.member.height !== undefined && d.member.height !== null ? String(d.member.height) : prev?.height,
+            weight: d.member.weight !== undefined && d.member.weight !== null ? String(d.member.weight) : prev?.weight,
+            avatar: finalAv,
+            avatarUri: finalAv
+          };
+          if (window.localStorage) {
+            window.localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(nextProfile));
+          }
+          return nextProfile;
+        });
+      }
+      setMockDb(prev => {
+        const nextDb = {
+          ...prev,
+          packages: Array.isArray(d.packages) ? d.packages : prev.packages,
+          contracts: Array.isArray(d.contracts) ? d.contracts : prev.contracts,
+          classes: Array.isArray(d.classes) ? d.classes : prev.classes,
+          vouchers: Array.isArray(d.vouchers) ? d.vouchers : prev.vouchers,
+          branches: Array.isArray(d.branches) ? d.branches : prev.branches,
+          notifications: Array.isArray(d.notifications) ? d.notifications : prev.notifications,
+          bookings: Array.isArray(d.bookings) ? d.bookings : prev.bookings,
+          checkins: Array.isArray(d.checkins) ? d.checkins : prev.checkins
+        };
+        if (window.localStorage) {
+          try {
+            window.localStorage.setItem(STORAGE_MOCK_DB_KEY, JSON.stringify(nextDb));
+          } catch (_) {}
+        }
+        return nextDb;
+      });
+      return true;
+    } finally {
+      isRefreshingRef.current = false;
+    }
+  }, [fetchApiJson]);
+
+  // 1. Đây là code để cập nhật thông tin hồ sơ hội viên và lưu xuống MySQL qua PUT /api/member/profile
+  // 2. Cách code hoạt động: Lưu tức thì bản xem trước (kèm ảnh Base64) vào userProfile và localStorage, sau đó gửi yêu cầu cập nhật lên MySQL và đồng bộ lại dữ liệu mới nhất
+  const updateUserProfile = async patch => {
     const avatarVal = patch.avatar !== undefined ? patch.avatar : patch.avatarUri !== undefined ? patch.avatarUri : undefined;
     setUserProfile(prev => {
       const updated = {
@@ -836,7 +1002,7 @@ export function AppProvider({
       }
       return updated;
     });
-    const targetMemberId = patch.memberId || userProfile.memberId || 'WTDCC00197642';
+    const targetMemberId = patch.memberId || userProfile.id || userProfile.memberId || 'WTDCC00197642';
     setMockDb(prevDb => {
       const currentMembers = prevDb.members || [];
       const updatedMembers = currentMembers.map(m => {
@@ -858,10 +1024,35 @@ export function AppProvider({
         members: updatedMembers
       };
       if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.setItem(STORAGE_MOCK_DB_KEY, JSON.stringify(newDb));
+        try {
+          window.localStorage.setItem(STORAGE_MOCK_DB_KEY, JSON.stringify(newDb));
+        } catch (_) {}
       }
       return newDb;
     });
+    const hasServerFields = ['fullName', 'phoneNumber', 'email', 'birthDate', 'gender', 'address', 'branch', 'height', 'weight'].some(k => patch[k] !== undefined);
+    if (!hasServerFields || typeof window === 'undefined') {
+      return { success: true };
+    }
+    const res = await fetchApiJson('/api/member/profile', {
+      method: 'PUT',
+      body: JSON.stringify({
+        fullName: patch.fullName ?? userProfile.fullName,
+        phoneNumber: patch.phoneNumber ?? userProfile.phoneNumber,
+        email: patch.email ?? userProfile.email,
+        birthDate: patch.birthDate ?? userProfile.birthDate,
+        gender: patch.gender ?? userProfile.gender,
+        address: patch.address ?? userProfile.address,
+        branch: patch.branch ?? userProfile.branch,
+        height: patch.height !== undefined ? Number(patch.height) : undefined,
+        weight: patch.weight !== undefined ? Number(patch.weight) : undefined
+      })
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, message: res.message, data: res.data };
+    }
+    return { success: false, message: res.message, field: res.field, isNetworkError: res.isNetworkError };
   };
 
   // 1. Đây là code hàm cập nhật chi nhánh đang chọn
@@ -1340,16 +1531,129 @@ export function AppProvider({
     });
   };
 
-  // 1. Đây là code đánh dấu tất cả thông báo là đã đọc
-  // 2. Cách code hoạt động: Đổi isRead = true cho toàn bộ thông báo trong mockDb.notifications
-  const markAllNotificationsRead = () => {
+  // 1. Đây là code đánh dấu tất cả thông báo là đã đọc (tích hợp API MySQL POST /api/member/notifications/read-all)
+  // 2. Cách code hoạt động: Cập nhật ngay trạng thái isRead = true trên giao diện rồi đồng bộ xuống MySQL và nạp lại danh sách mới
+  const markAllNotificationsRead = async () => {
     saveMockDb({
       ...mockDb,
-      notifications: mockDb.notifications.map(n => ({
+      notifications: (mockDb.notifications || []).map(n => ({
         ...n,
         isRead: true
       }))
     });
+    if (typeof window !== 'undefined') {
+      const res = await fetchApiJson('/api/member/notifications/read-all', { method: 'POST', body: JSON.stringify({}) });
+      if (res.ok) {
+        await refreshMysqlData(true);
+      }
+    }
+  };
+
+  // Đây là code để đặt mua gói tập mới từ màn hình Xác nhận đơn hàng (/order-confirmation)
+  // Cách code hoạt động: Gọi POST /api/member/orders để lưu hợp đồng, trừ voucher, ghi cash_transactions và thông báo vào MySQL rồi nạp lại bootstrap
+  const createMemberOrder = async ({ packageId, packageName, branch, voucherCode, paymentMethod }) => {
+    const res = await fetchApiJson('/api/member/orders', {
+      method: 'POST',
+      body: JSON.stringify({ packageId, packageName, branch, voucherCode, paymentMethod })
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  // Đây là code để thanh toán công nợ hợp đồng từ màn hình Chi tiết công nợ (/debt-detail)
+  // Cách code hoạt động: Gọi POST /api/member/contracts/:id/pay-debt để cập nhật số dư nợ và ghi sổ quỹ trên MySQL
+  const payContractDebt = async (contractId, amount, paymentMethod = 'Chuyển khoản') => {
+    const res = await fetchApiJson(`/api/member/contracts/${encodeURIComponent(contractId)}/pay-debt`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, paymentMethod })
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  // Đây là code để đăng ký hoặc hủy tham gia lớp học cộng đồng đồng bộ 2 chiều với MySQL
+  // Cách code hoạt động: Gọi POST /api/member/classes/:id/enroll hoặc /unenroll và nạp lại danh sách lớp học thời gian thực
+  const enrollCommunityClass = async classId => {
+    const res = await fetchApiJson(`/api/member/classes/${encodeURIComponent(classId)}/enroll`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  const unenrollCommunityClass = async classId => {
+    const res = await fetchApiJson(`/api/member/classes/${encodeURIComponent(classId)}/unenroll`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  // Đây là code để đặt mới hoặc hủy lịch hẹn cá nhân / PT trên màn hình Đặt lịch (/booking)
+  // Cách code hoạt động: Gọi POST /api/member/bookings hoặc /cancel để đồng bộ tức thì với bảng bookings MySQL
+  const createMemberBooking = async payload => {
+    const res = await fetchApiJson('/api/member/bookings', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  const cancelMemberBooking = async bookingId => {
+    const res = await fetchApiJson(`/api/member/bookings/${encodeURIComponent(bookingId)}/cancel`, {
+      method: 'POST',
+      body: JSON.stringify({})
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  // Đây là code để ghi nhận lượt check-in tập luyện mới của hội viên vào MySQL
+  // Cách code hoạt động: Gọi POST /api/member/checkins và nạp lại thống kê tập luyện
+  const createMemberCheckin = async payload => {
+    const res = await fetchApiJson('/api/member/checkins', {
+      method: 'POST',
+      body: JSON.stringify(payload || {})
+    });
+    if (res.ok) {
+      await refreshMysqlData(true);
+      return { success: true, data: res.data, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
+  };
+
+  // Đây là code để đổi mật khẩu đăng nhập hội viên đồng bộ bảng members MySQL
+  // Cách code hoạt động: Gọi POST /api/member/change-password để kiểm tra mật khẩu cũ bằng scrypt và lưu mật khẩu mới
+  const changeMemberPassword = async ({ oldPassword, newPassword, confirmPassword }) => {
+    const res = await fetchApiJson('/api/member/change-password', {
+      method: 'POST',
+      body: JSON.stringify({ oldPassword, newPassword, confirmPassword })
+    });
+    if (res.ok) {
+      return { success: true, message: res.message };
+    }
+    return { success: false, message: res.message, field: res.field };
   };
 
   // 1. Đây là code thêm banner trang chủ
@@ -1435,10 +1739,9 @@ export function AppProvider({
     }
   };
 
-  // 1. Đây là code để xử lý hàm đăng nhập đối chiếu tài khoản và mật khẩu
-  // 2. Cách code hoạt động: Tìm kiếm tài khoản trong registeredUsers theo số điện thoại hoặc email;
-  //    kiểm tra mật khẩu chính xác; trả về mã lỗi cụ thể nếu không tồn tại hoặc sai mật khẩu; nếu thành công thì lưu phiên đăng nhập
-  const login = (accountInput, passwordInput) => {
+  // Đây là code để xử lý hàm đăng nhập đối chiếu số điện thoại hoặc Email và mật khẩu trực tiếp trên MySQL
+  // Cách code hoạt động: Gọi POST /api/user/login xác thực trên bảng members MySQL; giữ nguyên thông báo lỗi 401/403/404/503 từ backend (chỉ fallback local khi rớt mạng hoàn toàn), đồng bộ lại dữ liệu bootstrap khi thành công
+  const login = async (accountInput, passwordInput) => {
     const acc = String(accountInput || '').trim();
     const pwd = String(passwordInput || '').trim();
     if (!acc || !pwd) {
@@ -1448,6 +1751,37 @@ export function AppProvider({
         message: currentLang === 'en' ? 'Please enter both phone/email and password' : 'Vui lòng nhập đầy đủ số điện thoại/email và mật khẩu'
       };
     }
+
+    if (typeof window !== 'undefined') {
+      const apiRes = await fetchApiJson('/api/user/login', {
+        method: 'POST',
+        body: JSON.stringify({ phoneNumber: acc, account: acc, password: pwd })
+      });
+      if (apiRes.ok && apiRes.data) {
+        const loggedUser = apiRes.data;
+        setIsLoggedIn(true);
+        setUserProfile(prev => {
+          const av = prev?.avatar || prev?.avatarUri || loggedUser.avatar || null;
+          const nextUser = { ...loggedUser, avatar: av, avatarUri: av };
+          if (window.localStorage) {
+            window.localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(nextUser));
+          }
+          return nextUser;
+        });
+        await refreshMysqlData(true);
+        return { success: true, user: loggedUser };
+      }
+      if (!apiRes.isNetworkError) {
+        return {
+          success: false,
+          status: apiRes.status,
+          errorCode: apiRes.errorCode,
+          errorType: apiRes.field === 'password' ? 'WRONG_PASSWORD' : 'BACKEND_ERROR',
+          message: apiRes.message
+        };
+      }
+    }
+
     const matchedUser = registeredUsers.find(u => {
       const pMatch = u.phoneNumber && u.phoneNumber.trim() === acc;
       const eMatch = u.email && u.email.trim().toLowerCase() === acc.toLowerCase();
@@ -1470,7 +1804,6 @@ export function AppProvider({
       };
     }
 
-    // Đăng nhập thành công
     setIsLoggedIn(true);
     setUserProfile(matchedUser);
     if (typeof window !== 'undefined' && window.localStorage) {
@@ -1482,57 +1815,62 @@ export function AppProvider({
     };
   };
 
-  // 1. Đây là code để xử lý hàm đăng ký tài khoản hội viên mới
-  // 2. Cách code hoạt động: Kiểm tra không trùng lặp số điện thoại hoặc email trong danh sách registeredUsers;
-  //    sau đó nạp tài khoản mới vào registeredUsers và lưu vào localStorage; đồng thời cập nhật vào mockDb.members
-  const registerUser = userData => {
+  // Đây là code để xử lý kích hoạt tài khoản App từ hồ sơ hội viên đã tạo tại quầy trên MySQL
+  // Cách code hoạt động: Gọi POST /api/user/register đối chiếu (chi nhánh + SĐT) trực tiếp trên MySQL; tuyệt đối không tạo hồ sơ giả cục bộ nếu thất bại hoặc lỗi mạng
+  const registerUser = async userData => {
     const cleanPhone = String(userData.phoneNumber || userData.phone || '').trim();
     const cleanEmail = String(userData.email || '').trim().toLowerCase();
-    const cleanPassword = String(userData.password || '').trim();
-    const isDuplicate = registeredUsers.some(u => cleanPhone && u.phoneNumber && u.phoneNumber.trim() === cleanPhone || cleanEmail && u.email && u.email.trim().toLowerCase() === cleanEmail);
-    if (isDuplicate) {
+    const cleanPassword = String(userData.password || '');
+    const cleanConfirmPassword = userData.confirmPassword !== undefined ? String(userData.confirmPassword) : cleanPassword;
+    const cleanName = String(userData.fullName || userData.customerName || userData.name || '').trim();
+
+    if (typeof window !== 'undefined') {
+      const apiRes = await fetchApiJson('/api/user/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          fullName: cleanName,
+          phoneNumber: cleanPhone,
+          email: cleanEmail,
+          password: cleanPassword,
+          confirmPassword: cleanConfirmPassword,
+          branchId: userData.branchId || '',
+          branch: userData.branch || userData.selectedBranch || '',
+          gender: userData.gender || ''
+        })
+      });
+      if (apiRes.ok && apiRes.data) {
+        const activatedUser = apiRes.data;
+        const filteredUsers = registeredUsers.filter(
+          u => u.id !== activatedUser.id && u.memberId !== activatedUser.memberId && u.phoneNumber !== activatedUser.phoneNumber
+        );
+        saveRegisteredUsers([...filteredUsers, activatedUser]);
+        await refreshMysqlData(true);
+        return { success: true, user: activatedUser, message: apiRes.message };
+      }
       return {
         success: false,
-        message: currentLang === 'en' ? 'This phone number or email is already registered!' : 'Số điện thoại hoặc email này đã được đăng ký trong hệ thống!'
+        status: apiRes.status,
+        field: apiRes.field,
+        errorCode: apiRes.errorCode,
+        message: apiRes.message || 'Không thể kết nối máy chủ để kích hoạt tài khoản App.'
       };
     }
-    const newMemberId = `HV-${Date.now().toString().slice(-6)}`;
-    const newUser = {
-      id: newMemberId,
-      memberId: newMemberId,
-      fullName: (userData.fullName || userData.customerName || userData.name || 'HỘI VIÊN MỚI').trim(),
-      role: 'member',
-      phoneNumber: cleanPhone,
-      email: cleanEmail,
-      password: cleanPassword,
-      gender: userData.gender || 'other',
-      branch: userData.branch || userData.selectedBranch || DEFAULT_BRANCH,
-      birthDate: userData.birthDate || '',
-      idCard: '',
-      height: '',
-      weight: '',
-      address: '',
-      dependents: 'Chưa có người phụ thuộc',
-      avatar: null,
-      avatarUri: null,
-      points: 0,
-      status: 'active'
-    };
-    const nextUsers = [...registeredUsers, newUser];
-    saveRegisteredUsers(nextUsers);
-    addMember(newUser);
+
     return {
-      success: true,
-      user: newUser
+      success: false,
+      message: 'Vui lòng kết nối máy chủ MySQL để kích hoạt tài khoản App.'
     };
   };
 
-  // 1. Đây là code để xử lý hàm đăng xuất (logout)
-  // 2. Cách code hoạt động: Đặt setIsLoggedIn(false), xóa khóa gs_gym_is_logged_in trong localStorage
+  // 1. Đây là code để xử lý hàm đăng xuất (logout) đồng bộ phiên MySQL & localStorage
+  // 2. Cách code hoạt động: Đặt setIsLoggedIn(false), xóa khóa gs_gym_is_logged_in và gọi POST /api/member/logout xóa cookie phiên
   const logout = () => {
     setIsLoggedIn(false);
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.removeItem(STORAGE_IS_LOGGED_IN);
+    if (typeof window !== 'undefined') {
+      if (window.localStorage) {
+        window.localStorage.removeItem(STORAGE_IS_LOGGED_IN);
+      }
+      fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     }
   };
 
@@ -1549,6 +1887,49 @@ export function AppProvider({
       window.localStorage.setItem(STORAGE_LANG_KEY, currentLang);
     }
   }, [currentLang]);
+
+  // Đây là code để tự động kích hoạt đồng bộ dữ liệu thời gian thực từ MySQL khi mở ứng dụng và khi người dùng quay lại tab trình duyệt
+  // Cách code hoạt động: Gọi refreshMysqlData() lúc mount, gắn sự kiện window focus / document visibilitychange và dọn dẹp timer lúc unmount
+  useEffect(() => {
+    refreshMysqlData(false);
+    if (typeof window === 'undefined') return;
+    let lastSyncTs = Date.now();
+    const handleFocusOrVisible = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (now - lastSyncTs > 1500) {
+        lastSyncTs = now;
+        refreshMysqlData(true);
+      }
+    };
+    window.addEventListener('focus', handleFocusOrVisible);
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', handleFocusOrVisible);
+    }
+    return () => {
+      window.removeEventListener('focus', handleFocusOrVisible);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', handleFocusOrVisible);
+      }
+      if (apiSyncErrorTimerRef.current) {
+        clearTimeout(apiSyncErrorTimerRef.current);
+      }
+    };
+  }, [refreshMysqlData]);
+
+  // Danh sách phiếu giảm giá động từ MySQL (bảng vouchers), tự động ánh xạ tiêu đề & mức giảm song ngữ
+  const dynamicGlobalVouchers = useMemo(() => {
+    if (Array.isArray(mockDb?.vouchers) && mockDb.vouchers.length > 0) {
+      return mockDb.vouchers.filter(v => v.isActive !== false).map(mapVoucherFromMysql);
+    }
+    return GLOBAL_VOUCHERS;
+  }, [mockDb?.vouchers]);
+
+  // Tổng số thông báo chưa đọc thực tế từ MySQL (bảng notifications)
+  const unreadNotificationCount = useMemo(() => {
+    if (!Array.isArray(mockDb?.notifications)) return 0;
+    return mockDb.notifications.filter(n => !n.isRead).length;
+  }, [mockDb?.notifications]);
 
   // Lắng nghe sự kiện storage trên Web để đồng bộ tab
   useEffect(() => {
@@ -1657,10 +2038,22 @@ export function AppProvider({
     addBanner,
     updateBanner,
     deleteBanner,
-    // Quản lý Phiếu giảm giá toàn cục
+    // Quản lý Phiếu giảm giá toàn cục & Đồng bộ MySQL thời gian thực
     selectedVoucher,
     setSelectedVoucher,
-    globalVouchers: GLOBAL_VOUCHERS,
+    globalVouchers: dynamicGlobalVouchers,
+    unreadNotificationCount,
+    apiSyncError,
+    dismissApiSyncError,
+    refreshMysqlData,
+    createMemberOrder,
+    payContractDebt,
+    enrollCommunityClass,
+    unenrollCommunityClass,
+    createMemberBooking,
+    cancelMemberBooking,
+    createMemberCheckin,
+    changeMemberPassword,
     // Xác thực & Tài khoản đã đăng ký
     isLoggedIn,
     setIsLoggedIn,
@@ -1690,8 +2083,8 @@ export function useApp() {
       userProfile: DEFAULT_USER_PROFILE,
       currentUser: DEFAULT_USER_PROFILE,
       setUserProfile: () => {},
-      updateUserProfile: () => {},
-      saveUserProfile: () => {},
+      updateUserProfile: async () => ({ success: false }),
+      saveUserProfile: async () => ({ success: false }),
       getGenderDisplay: val => getGenderDisplay(val, 'vi'),
       mockDb: INITIAL_MOCK_DATABASE,
       resetMockDb: () => {},
@@ -1724,22 +2117,34 @@ export function useApp() {
       addNotification: () => {},
       updateNotification: () => {},
       deleteNotification: () => {},
-      markAllNotificationsRead: () => {},
+      markAllNotificationsRead: async () => {},
       addBanner: () => {},
       updateBanner: () => {},
       deleteBanner: () => {},
-      // Quản lý Phiếu giảm giá toàn cục
+      // Quản lý Phiếu giảm giá toàn cục & Đồng bộ MySQL thời gian thực
       selectedVoucher: null,
       setSelectedVoucher: () => {},
       globalVouchers: GLOBAL_VOUCHERS,
+      unreadNotificationCount: 0,
+      apiSyncError: null,
+      dismissApiSyncError: () => {},
+      refreshMysqlData: async () => false,
+      createMemberOrder: async () => ({ success: false }),
+      payContractDebt: async () => ({ success: false }),
+      enrollCommunityClass: async () => ({ success: false }),
+      unenrollCommunityClass: async () => ({ success: false }),
+      createMemberBooking: async () => ({ success: false }),
+      cancelMemberBooking: async () => ({ success: false }),
+      createMemberCheckin: async () => ({ success: false }),
+      changeMemberPassword: async () => ({ success: false }),
       // Xác thực & Tài khoản đã đăng ký
       isLoggedIn: false,
       setIsLoggedIn: () => {},
       registeredUsers: [DEFAULT_SAMPLE_USER],
-      login: () => ({
+      login: async () => ({
         success: false
       }),
-      registerUser: () => ({
+      registerUser: async () => ({
         success: false
       }),
       logout: () => {}

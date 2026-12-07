@@ -13,22 +13,32 @@ const {
   toggleLockMemberTx,
   deleteMemberTx,
   authenticateMemberTx,
+  activateMemberAppAccountTx,
   changeMemberPasswordTx,
   createPackageTx,
   updatePackageTx,
+  togglePackageStatusTx,
   deletePackageTx,
   createContractTx,
   updateContractTx,
   deleteContractTx,
+  upgradeContractTierTx,
+  purchaseMemberAddonsTx,
+  useMemberAddonCreditTx,
+  listMemberAddons,
   payContractDebtTx,
   createMemberOrderTx,
   createVoucherTx,
   updateVoucherTx,
   deleteVoucherTx,
   createClassTx,
+  getClassById,
   updateClassTx,
+  moveOrResizeClassScheduleTx,
+  deleteClassScheduleSessionTx,
   deleteClassTx,
   enrollMemberInClassTx,
+  unenrollMemberFromClassTx,
   updateBranchTx,
   deleteBranchTx,
   createNotificationTx,
@@ -38,7 +48,10 @@ const {
   updateBookingStatusTx,
   deleteBookingTx,
   createCheckinTx,
-  createHandoverTx
+  getHandoverDetailById,
+  createHandoverTx,
+  normalizeHandoverShift,
+  normalizeDateDisplayVi
 } = require('../utils/db');
 const {
   authenticateAsync,
@@ -69,6 +82,9 @@ function handleApiError(res, err, fallbackPrefix = 'Lỗi máy chủ nội bộ'
   };
   if (err && err.field) {
     payload.field = err.field;
+  }
+  if (err && err.code) {
+    payload.errorCode = err.code;
   }
   return res.status(status).json(payload);
 }
@@ -167,11 +183,11 @@ router.get('/auth/me', (req, res) => {
 });
 
 // Đây là code để xử lý Đăng nhập từ cổng Hội viên (/login -> POST /api/user/login)
-// Cách code hoạt động: Xác thực SĐT & mật khẩu hash scrypt trên bảng members MySQL và cấp cookie gs_member_session
+// Cách code hoạt động: Xác thực SĐT hoặc Email & mật khẩu hash scrypt trên bảng members MySQL (chặn tài khoản chưa kích hoạt) và cấp cookie gs_member_session
 router.post('/user/login', async (req, res) => {
   try {
-    const { phoneNumber, password } = req.body;
-    const member = await authenticateMemberTx(phoneNumber, password);
+    const { phoneNumber, account, email, password } = req.body || {};
+    const member = await authenticateMemberTx(phoneNumber || account || email, password);
     const token = createMemberSession(member);
     res.clearCookie('gs_member_logged_out', { path: '/' });
     res.cookie('gs_member_session', token, {
@@ -190,56 +206,18 @@ router.post('/user/login', async (req, res) => {
   }
 });
 
-// Đây là code để xử lý Đăng ký tài khoản hội viên mới (/register -> POST /api/user/register)
-// Cách code hoạt động: Kiểm tra mật khẩu/trường bắt buộc, lưu vào bảng members MySQL trong giao dịch và đăng nhập tự động
+// Đây là code để xử lý Kích hoạt tài khoản App từ hồ sơ hội viên đã tạo tại quầy (/register -> POST /api/user/register)
+// Cách code hoạt động: Đối chiếu chi nhánh + SĐT với hồ sơ có sẵn trong MySQL, từ chối nếu chưa có hồ sơ tại quầy hoặc sai chi nhánh hoặc đã kích hoạt trước đó, chỉ cập nhật UPDATE mật khẩu băm scrypt và đánh dấu has_app_account=1
 router.post('/user/register', async (req, res) => {
   try {
-    const { fullName, phoneNumber, password, confirmPassword, email, branch, gender } = req.body;
-    if (!fullName || !phoneNumber || !password) {
-      return res.status(400).json({
-        success: false,
-        field: !fullName ? 'fullName' : (!phoneNumber ? 'phoneNumber' : 'password'),
-        message: 'Vui lòng nhập đầy đủ các trường thông tin bắt buộc (*)'
-      });
-    }
-    if (String(password).length < 6) {
-      return res.status(400).json({
-        success: false,
-        field: 'password',
-        message: 'Mật khẩu phải có ít nhất 6 ký tự!'
-      });
-    }
-    if (confirmPassword !== undefined && password !== confirmPassword) {
-      return res.status(400).json({
-        success: false,
-        field: 'confirmPassword',
-        message: 'Mật khẩu xác nhận không khớp!'
-      });
-    }
-    const newUser = await createMemberTx({
-      fullName,
-      phoneNumber,
-      password,
-      email: email || `${String(phoneNumber).trim()}@gaysstation.vn`,
-      branch: branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12',
-      gender: gender || 'female',
-      role: 'member'
-    });
-    const token = createMemberSession(newUser);
-    res.clearCookie('gs_member_logged_out', { path: '/' });
-    res.cookie('gs_member_session', token, {
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      httpOnly: true,
-      sameSite: 'Lax'
-    });
-    return res.status(201).json({
+    const activatedUser = await activateMemberAppAccountTx(req.body || {});
+    return res.status(200).json({
       success: true,
-      message: 'Đăng ký tài khoản hội viên thành công!',
-      data: newUser
+      message: 'Kích hoạt tài khoản App thành công! Vui lòng đăng nhập bằng mật khẩu vừa tạo.',
+      data: activatedUser
     });
   } catch (error) {
-    return handleApiError(res, error, 'Lỗi máy chủ khi đăng ký');
+    return handleApiError(res, error, 'Lỗi máy chủ khi kích hoạt tài khoản App');
   }
 });
 
@@ -257,22 +235,66 @@ router.post('/member/logout', (req, res) => {
 });
 
 // Đây là code để cung cấp toàn bộ dữ liệu thời gian thực từ MySQL cho giao diện Hội viên (/home)
-// Cách code hoạt động: Đọc MySQL snapshot và trả về thông tin hội viên kèm danh sách gói tập, hợp đồng, lớp học, lịch hẹn, voucher, chi nhánh và thông báo
+// Cách code hoạt động: Đọc MySQL snapshot và trả về thông tin hội viên (kèm currentMembership & memberAddons sau nâng hạng), danh mục 4 nhóm gói tập cùng perks_json, hợp đồng ưu tiên ACTIVE lên đầu, lớp học, lịch hẹn, voucher, chi nhánh và thông báo
 router.get('/member/bootstrap', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
     const memberId = resolveActiveMemberId(req);
     const member = memberId ? (db.users.find((u) => u.id === memberId) || db.users[0] || null) : null;
+    const memberNotifs = db.notifications.filter((n) => !n.targetMemberId || (member && n.targetMemberId === member.id));
+    const unreadCount = memberNotifs.filter((n) => !n.isRead).length;
+
+    const rawMemberContracts = member ? db.contracts.filter((c) => c.memberId === member.id) : [];
+    const sortedMemberContracts = [...rawMemberContracts].sort((a, b) => {
+      const score = (ct) => {
+        if (ct.status === 'ACTIVE') return 4;
+        if (ct.status === 'PENDING_PAYMENT') return 3;
+        if (ct.status === 'UPGRADED') return 1;
+        return 0;
+      };
+      const diffScore = score(b) - score(a);
+      if (diffScore !== 0) return diffScore;
+      return (Number(b.tierLevel || 0) - Number(a.tierLevel || 0)) || (Number(b.remainingDays || 0) - Number(a.remainingDays || 0));
+    });
+
+    const mapContractForApp = (c) => ({
+      ...c,
+      rawType: c.type,
+      type: c.type === 'service' ? 'DICH_VU' : 'HOI_VIEN',
+      durationDays: c.totalDays,
+      status: c.status === 'PENDING_PAYMENT' ? 'pending_payment' : (c.status === 'ACTIVE' ? 'active' : String(c.status || '').toLowerCase()),
+      statusCode: c.status
+    });
+
+    const contractHistoryForApp = sortedMemberContracts
+      .filter((c) => c.status !== 'CANCELLED')
+      .map(mapContractForApp);
+
+    const activeContractsForApp = contractHistoryForApp.filter(
+      (c) => c.statusCode === 'ACTIVE' || c.statusCode === 'PENDING_PAYMENT'
+    );
+
+    const memberAddons = member ? (db.memberAddons || []).filter((a) => a.memberId === member.id) : [];
+    const activeAddonSummaries = memberAddons.filter((a) => a.status === 'ACTIVE');
+
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     return res.status(200).json({
       success: true,
       data: {
         member,
+        currentMembership: member ? member.currentMembership : null,
+        activePerks: member && member.currentMembership ? member.currentMembership.perksJson : null,
+        memberAddons,
+        activeAddonsCount: activeAddonSummaries.length,
         packages: db.packages,
-        contracts: member ? db.contracts.filter((c) => c.memberId === member.id) : [],
+        addonPackages: db.packages.filter((p) => p.category === 'ADDON' && p.isActive),
+        contracts: activeContractsForApp,
+        contractHistory: contractHistoryForApp,
         classes: db.classes,
         vouchers: db.vouchers,
         branches: db.branches,
-        notifications: db.notifications,
+        notifications: memberNotifs,
+        unreadCount,
         bookings: member ? db.bookings.filter((b) => b.memberId === member.id) : [],
         checkins: member ? db.checkins.filter((c) => c.memberId === member.id) : []
       }
@@ -296,6 +318,7 @@ router.post('/member/orders', async (req, res) => {
     const order = await createMemberOrderTx({
       memberId,
       packageId: req.body.packageId,
+      packageName: req.body.packageName,
       branchName: req.body.branch,
       voucherCode: req.body.voucherCode,
       paymentMethod: req.body.paymentMethod
@@ -352,6 +375,28 @@ router.post('/member/classes/:id/enroll', async (req, res) => {
     });
   } catch (error) {
     return handleApiError(res, error, 'Lỗi khi đăng ký lớp học');
+  }
+});
+
+// Đây là code để hội viên hủy đăng ký lớp học cộng đồng từ /joined-classes
+// Cách code hoạt động: Xóa khỏi class_enrollments và cập nhật sĩ số trong giao dịch MySQL
+router.post('/member/classes/:id/unenroll', async (req, res) => {
+  try {
+    const memberId = resolveActiveMemberId(req);
+    if (!memberId) {
+      return res.status(401).json({
+        success: false,
+        message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.'
+      });
+    }
+    const result = await unenrollMemberFromClassTx(req.params.id, memberId);
+    return res.status(200).json({
+      success: true,
+      message: `Đã hủy tham gia lớp "${result.name}"!`,
+      data: result
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi khi hủy lớp học');
   }
 });
 
@@ -510,7 +555,7 @@ router.get('/health', async (_req, res) => {
 });
 
 // Áp dụng middleware xác thực & phân quyền RBAC bắt buộc cho các nhóm API Quản trị, giữ nguyên req.path gốc và để đường dẫn /api/* không tồn tại đi tới phản hồi 404 JSON chuẩn
-const ADMIN_API_PREFIXES = ['/users', '/packages', '/contracts', '/vouchers', '/classes', '/bookings', '/branches', '/notifications', '/dashboard', '/handovers'];
+const ADMIN_API_PREFIXES = ['/users', '/members', '/member-addons', '/packages', '/contracts', '/vouchers', '/classes', '/bookings', '/branches', '/notifications', '/dashboard', '/handovers'];
 router.use((req, res, next) => {
   const isProtectedAdminApi = ADMIN_API_PREFIXES.some((prefix) => req.path === prefix || req.path.startsWith(`${prefix}/`));
   if (!isProtectedAdminApi) {
@@ -526,9 +571,11 @@ router.use((req, res, next) => {
 // 1. NHÓM API QUẢN LÝ HỘI VIÊN (USERS / MEMBERS)
 // ==================================================================================
 
-router.get('/users', async (req, res) => {
+router.get(['/users', '/members'], async (req, res) => {
   try {
     const users = await listMembers(req.query);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     return res.status(200).json({
       success: true,
       total: users.length,
@@ -539,7 +586,7 @@ router.get('/users', async (req, res) => {
   }
 });
 
-router.get('/users/:id', async (req, res) => {
+router.get(['/users/:id', '/members/:id'], async (req, res) => {
   try {
     const user = await getMemberById(req.params.id);
     if (!user) {
@@ -607,16 +654,27 @@ router.delete('/users/:id', async (req, res) => {
 });
 
 // ==================================================================================
-// 2. NHÓM API QUẢN LÝ GÓI TẬP (PACKAGES)
+// 2. NHÓM API QUẢN LÝ GÓI TẬP & DỊCH VỤ (PACKAGES)
 // ==================================================================================
 
+// Đây là code để truy vấn danh sách 4 nhóm gói tập & dịch vụ kèm lọc category, tierLevel, type từ MySQL
+// Cách code hoạt động: Đọc từ loadDbSnapshot() trả về cả perksJson và perksList đã chuẩn hóa
 router.get('/packages', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
     let packages = db.packages;
-    if (req.query.type) {
+    if (req.query.type && req.query.type !== 'all') {
       packages = packages.filter((p) => p.type === req.query.type);
     }
+    if (req.query.category && req.query.category !== 'all') {
+      const catUpper = String(req.query.category).toUpperCase();
+      packages = packages.filter((p) => p.category === catUpper);
+    }
+    if (req.query.tierLevel && req.query.tierLevel !== 'all') {
+      const tierNum = Number(req.query.tierLevel);
+      packages = packages.filter((p) => Number(p.tierLevel) === tierNum);
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     return res.status(200).json({
       success: true,
       total: packages.length,
@@ -653,6 +711,21 @@ router.put('/packages/:id', async (req, res) => {
   }
 });
 
+// Đây là code để bật/tắt trạng thái mở bán gói tập (Đang mở bán / Ngưng bán) trên MySQL
+// Cách code hoạt động: Gọi togglePackageStatusTx đảo bit is_active và trả về gói tập đã cập nhật
+router.post('/packages/:id/toggle-status', async (req, res) => {
+  try {
+    const updated = await togglePackageStatusTx(req.params.id);
+    return res.status(200).json({
+      success: true,
+      message: updated.isActive ? `Đã mở bán lại gói "${updated.name}"!` : `Đã tạm ngưng bán gói "${updated.name}"!`,
+      data: updated
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi đổi trạng thái gói tập');
+  }
+});
+
 router.delete('/packages/:id', async (req, res) => {
   try {
     const deleted = await deletePackageTx(req.params.id);
@@ -667,14 +740,17 @@ router.delete('/packages/:id', async (req, res) => {
 });
 
 // ==================================================================================
-// 3. NHÓM API QUẢN LÝ HỢP ĐỒNG & CÔNG NỢ (CONTRACTS)
+// 3. NHÓM API QUẢN LÝ HỢP ĐỒNG, NÂNG HẠNG THẺ & DỊCH VỤ ADD-ON
 // ==================================================================================
 
 router.get('/contracts', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
     let contracts = db.contracts;
-    if (req.query.status) contracts = contracts.filter((c) => c.status === req.query.status);
+    if (req.query.status && req.query.status !== 'all') {
+      const targetSt = String(req.query.status).toUpperCase();
+      contracts = contracts.filter((c) => String(c.status || '').toUpperCase() === targetSt);
+    }
     if (req.query.memberId) contracts = contracts.filter((c) => c.memberId === req.query.memberId);
     return res.status(200).json({
       success: true,
@@ -688,14 +764,31 @@ router.get('/contracts', async (req, res) => {
 
 router.post('/contracts', async (req, res) => {
   try {
-    const created = await createContractTx(req.body, req.currentUser);
+    const shiftHint = req.body?.shift || req.cookies?.gs_shift || req.cookies?.gs_active_shift;
+    const created = await createContractTx({ ...req.body, shift: shiftHint }, req.currentUser);
     return res.status(201).json({
       success: true,
-      message: 'Tạo mới hợp đồng thành công!',
+      message: 'Tạo mới hợp đồng thành công và đã đồng bộ sang Sổ quỹ!',
       data: created
     });
   } catch (error) {
     return handleApiError(res, error, 'Lỗi máy chủ khi tạo hợp đồng');
+  }
+});
+
+// Đây là code để xử lý API Nâng hạng Thẻ Hội viên (POST /api/contracts/:id/upgrade) an toàn sổ sách
+// Cách code hoạt động: Gọi upgradeContractTierTx trong Transaction MySQL để chuyển HĐ cũ sang UPGRADED, tạo HĐ mới gắn parent_contract_id và chỉ ghi nhận số tiền bù chênh lệch sang /project/handover
+router.post('/contracts/:id/upgrade', async (req, res) => {
+  try {
+    const shiftHint = req.body?.shift || req.cookies?.gs_shift || req.cookies?.gs_active_shift;
+    const result = await upgradeContractTierTx(req.params.id, { ...req.body, shift: shiftHint }, req.currentUser);
+    return res.status(200).json({
+      success: true,
+      message: `Nâng hạng thẻ lên "${result.targetPackageName}" thành công!`,
+      data: result
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi nâng hạng hợp đồng (đã hoàn tác giao dịch an toàn)');
   }
 });
 
@@ -722,6 +815,52 @@ router.delete('/contracts/:id', async (req, res) => {
     });
   } catch (error) {
     return handleApiError(res, error, 'Lỗi máy chủ khi xóa hợp đồng');
+  }
+});
+
+// Đây là code để xử lý nhóm API Dịch vụ Cộng thêm của hội viên (/api/member-addons) và quét trừ lượt sử dụng
+// Cách code hoạt động: Hỗ trợ tra cứu Add-on theo hội viên, mua thêm Add-on đồng bộ cash_transactions và trừ 1 lượt ghi log vào addon_usage_logs
+router.get('/member-addons', async (req, res) => {
+  try {
+    const list = await listMemberAddons({
+      memberId: req.query.memberId,
+      contractId: req.query.contractId
+    });
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    return res.status(200).json({
+      success: true,
+      total: list.length,
+      data: list
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi lấy danh sách dịch vụ cộng thêm');
+  }
+});
+
+router.post('/member-addons', async (req, res) => {
+  try {
+    const shiftHint = req.body?.shift || req.cookies?.gs_shift || req.cookies?.gs_active_shift;
+    const result = await purchaseMemberAddonsTx({ ...req.body, shift: shiftHint }, req.currentUser);
+    return res.status(201).json({
+      success: true,
+      message: 'Gắn thêm dịch vụ cộng thêm thành công và đã đồng bộ Sổ quỹ!',
+      data: result
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi mua thêm dịch vụ cộng thêm');
+  }
+});
+
+router.post('/member-addons/:id/use', async (req, res) => {
+  try {
+    const result = await useMemberAddonCreditTx(req.params.id, req.body, req.currentUser);
+    return res.status(200).json({
+      success: true,
+      message: `Đã trừ 1 lượt "${result.addonName}". Còn lại ${result.remainingCredits}/${result.totalCredits} lượt!`,
+      data: result
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi trừ lượt dịch vụ cộng thêm');
   }
 });
 
@@ -785,16 +924,36 @@ router.delete('/vouchers/:id', async (req, res) => {
 // 5. NHÓM API QUẢN LÝ LỚP HỌC CỘNG ĐỒNG & LỊCH HẸN (CLASSES & BOOKINGS)
 // ==================================================================================
 
+// Đây là code để đọc danh sách lớp học, số lượng chi nhánh và chi tiết 1 lớp trực tiếp từ MySQL
+// Cách code hoạt động: Chống cache trình duyệt bằng Cache-Control no-store và trả về dữ liệu đồng nhất từ bảng classes, class_schedules, branches
 router.get('/classes', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     return res.status(200).json({
       success: true,
       total: db.classes.length,
+      branchCount: db.branches.length,
+      branches: db.branches,
       data: db.classes
     });
   } catch (error) {
     return handleApiError(res, error, 'Lỗi máy chủ khi lấy danh sách lớp học');
+  }
+});
+
+// Đây là code để đọc chi tiết một lớp học kèm toàn bộ buổi học thực tế trong tuần từ MySQL theo class_id
+// Cách code hoạt động: Gọi getClassById(req.params.id) truy vấn bảng classes, class_schedules và class_enrollments phục vụ modal chỉnh sửa đồng bộ 100% với lưới lịch
+router.get('/classes/:id', async (req, res) => {
+  try {
+    const cls = await getClassById(req.params.id);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    return res.status(200).json({
+      success: true,
+      data: cls
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi tải chi tiết lớp học');
   }
 });
 
@@ -821,6 +980,50 @@ router.put('/classes/:id', async (req, res) => {
     });
   } catch (error) {
     return handleApiError(res, error, 'Lỗi máy chủ khi cập nhật lớp học');
+  }
+});
+
+// Đây là code để dời lịch hoặc thay đổi thời lượng một buổi học cụ thể trực tiếp từ bảng lưới lịch tuần
+// Cách code hoạt động: Gọi moveOrResizeClassScheduleTx kiểm tra chống trùng phòng/HLV, cập nhật class_schedules và tổng hợp lại schedule_summary trong MySQL
+async function handleMoveOrResizeSchedule(req, res) {
+  try {
+    const result = await moveOrResizeClassScheduleTx(req.params.id, req.params.scheduleId, req.body);
+    return res.status(200).json({
+      success: true,
+      message: 'Đã cập nhật và đồng bộ lịch buổi học vào MySQL!',
+      data: result
+    });
+  } catch (error) {
+    if (isMysqlConnectionError(error) || Number(error?.statusCode) === 503) {
+      console.error('[MYSQL ERROR]', formatMysqlError(error));
+      return res.status(503).json({
+        success: false,
+        message: 'Không thể lưu thay đổi lịch vào Cơ sở dữ liệu MySQL. Vui lòng kiểm tra kết nối XAMPP.'
+      });
+    }
+    return handleApiError(res, error, 'Lỗi máy chủ khi dời lịch buổi học');
+  }
+}
+
+router.put('/classes/:id/schedules/:scheduleId', handleMoveOrResizeSchedule);
+router.patch('/classes/:id/schedules/:scheduleId', handleMoveOrResizeSchedule);
+
+// Đây là code để xóa một buổi học riêng lẻ khỏi lớp nhiều buổi (hoặc xóa cả lớp nếu chỉ còn 1 buổi)
+// Cách code hoạt động: Gọi deleteClassScheduleSessionTx xóa trong transaction và tự động cập nhật lại lịch tuần trong MySQL
+router.delete('/classes/:id/schedules/:scheduleId', async (req, res) => {
+  try {
+    const result = await deleteClassScheduleSessionTx(req.params.id, req.params.scheduleId);
+    const msg = result.deletedClass
+      ? `Đã xóa lớp học ${result.name} vì không còn buổi học nào trong tuần!`
+      : 'Đã xóa buổi học khỏi lịch tuần thành công!';
+    return res.status(200).json({
+      success: true,
+      message: msg,
+      deletedClass: result.deletedClass,
+      data: result.data || result
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Lỗi máy chủ khi xóa buổi học');
   }
 });
 
@@ -979,7 +1182,7 @@ router.get('/dashboard', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
     const totalMembers = db.users.filter((u) => u.role === 'member').length;
-    const activeContracts = db.contracts.filter((c) => c.status === 'active').length;
+    const activeContracts = db.contracts.filter((c) => String(c.status || '').toUpperCase() === 'ACTIVE').length;
     const totalPackages = db.packages.filter((p) => p.isActive).length;
     const totalRevenue = db.contracts.reduce((sum, c) => sum + (Number(c.paidAmount) || 0), 0);
 
@@ -1005,22 +1208,45 @@ router.get('/dashboard', async (req, res) => {
   }
 });
 
+// Đây là code để lấy danh sách lịch sử biên bản giao ca từ MySQL theo bộ lọc ca, chi nhánh và ngày
+// Cách code hoạt động: Đọc snapshot từ MySQL và lọc chuẩn xác theo mã ca đã chuẩn hóa (night -> evening), mã/tên chi nhánh và ngày dd/mm/yyyy
 router.get('/handovers', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
     let handovers = db.handovers;
     if (req.query.shift && req.query.shift !== 'all') {
-      handovers = handovers.filter((h) => h.shift === req.query.shift);
+      const targetShift = normalizeHandoverShift(req.query.shift);
+      handovers = handovers.filter((h) => normalizeHandoverShift(h.shift) === targetShift);
     }
     if (req.query.branch && req.query.branch !== 'all') {
-      handovers = handovers.filter((h) => h.branch === req.query.branch || h.branchCode === req.query.branch);
+      const targetBranch = String(req.query.branch).trim();
+      handovers = handovers.filter((h) => h.branch === targetBranch || h.branchCode === targetBranch || h.branchId === targetBranch);
     }
+    if (req.query.date) {
+      const targetDate = normalizeDateDisplayVi(req.query.date, req.query.date);
+      handovers = handovers.filter((h) => h.date === targetDate);
+    }
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     return res.status(200).json({ success: true, data: handovers });
   } catch (err) {
     return handleApiError(res, err, 'Lỗi máy chủ khi lấy danh sách giao ca');
   }
 });
 
+// Đây là code để lấy chi tiết đầy đủ một biên bản giao ca cùng danh sách giao dịch từ MySQL
+// Cách code hoạt động: Gọi getHandoverDetailById(req.params.id) trả về số liệu Mục I và bảng kê Mục II khớp 100% phục vụ Modal xem trước & In A4
+router.get('/handovers/:id', async (req, res) => {
+  try {
+    const detail = await getHandoverDetailById(req.params.id);
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    return res.status(200).json({ success: true, data: detail });
+  } catch (err) {
+    return handleApiError(res, err, 'Lỗi máy chủ khi tải chi tiết biên bản giao ca');
+  }
+});
+
+// Đây là code để tạo mới biên bản giao ca & chốt sổ quỹ lưu vào MySQL
+// Cách code hoạt động: Chuyển payload cho createHandoverTx kiểm tra hợp lệ, chống chốt trùng và lưu giao dịch atomic
 router.post('/handovers', async (req, res) => {
   try {
     const newHandover = await createHandoverTx(req.body);
