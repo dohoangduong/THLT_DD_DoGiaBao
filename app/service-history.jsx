@@ -66,7 +66,8 @@ export default function ServiceHistoryScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb
   } = useApp();
 
   // 1. Đây là code để nạp phông chữ Plus Jakarta Sans bất đồng bộ
@@ -132,11 +133,26 @@ export default function ServiceHistoryScreen() {
     });
   };
 
-  // 1. Đây là code để lấy danh sách thẻ check-in dịch vụ của tháng đang chọn
-  // 2. Cách code hoạt động: Tra cứu trong SERVICE_CHECKIN_DATABASE theo monthKey; nếu không có dữ liệu trả về mảng rỗng []
+  // Đây là code để lọc danh sách lịch sử check-in dịch vụ PT thực tế từ MySQL theo tháng đang chọn
+  // Cách code hoạt động: Lọc mockDb.checkins loại SERVICE khớp monthKey; giữ fallback SERVICE_CHECKIN_DATABASE khi đang nạp
   const currentServiceCheckinList = useMemo(() => {
+    const dbCheckins = Array.isArray(mockDb?.checkins) ? mockDb.checkins : [];
+    const ptCheckins = dbCheckins.filter(c => ['SERVICE', 'DICH_VU', 'PT'].includes(String(c.type || '').toUpperCase()));
+    if (dbCheckins.length > 0) {
+      return ptCheckins.filter(c => {
+        const dt = String(c.date || c.datetime || '').trim();
+        return dt.includes(monthKey);
+      }).map(c => ({
+        id: c.id,
+        datetime: c.datetime || `${c.date || ''} ${c.time || ''}`.trim(),
+        branchVi: c.branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12',
+        branchEn: c.branch || 'Gays Station 342 To Ky Tan Chanh Hiep District 12',
+        serviceVi: c.packageName || 'GÓI PT 12 BUỔI — HLV: Lê Hoàng Nam',
+        serviceEn: c.packageName || 'PT 12-SESSION PACKAGE — Coach: Le Hoang Nam'
+      }));
+    }
     return SERVICE_CHECKIN_DATABASE[monthKey] || [];
-  }, [monthKey]);
+  }, [mockDb, monthKey]);
 
   // 1. Đây là code để tính tổng số lượt check-in dịch vụ
   // 2. Cách code hoạt động: Lấy độ dài mảng currentServiceCheckinList.length; bằng 3 khi ở tháng 10/2026 và bằng 0 khi ở tháng 09/2026
