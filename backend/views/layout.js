@@ -101,8 +101,42 @@ function renderShiftHeader(user, isStaff, activeShift = 'morning') {
 // Cách code hoạt động: Tiếp nhận branchCount trực tiếp từ MySQL để đồng bộ chuỗi "Toàn bộ hệ thống (X chi nhánh)" trên Header, nâng z-index #gsConfirmModal lên 1250 để đè lên modal chi tiết, đồng thời cập nhật setWorkingShift giữ nguyên query param branch và date khi chuyển ca ở /project/handover
 // Đây là code để kết xuất Master Layout, thanh Sidebar/Header phân quyền và bộ phân trang bảng dữ liệu (tránh đúp phân trang với bảng dùng phân trang động riêng như #packageTable và #contractTable)
 // Cách code hoạt động: Render khung HTML Clean Light Mode, gắn script chuyển ca trực và chỉ chạy initTablePagination cho các bảng tĩnh không khai báo data-custom-pagination="true"
-// Đây là code để hiển thị / xử lý khung giao diện quản trị Master Layout và vị trí thông báo Toast dưới thanh Header cố định
-// Cách code hoạt động: Đặt vùng chứa #gsToastContainer ở tọa độ top: 76px; right: 24px; z-index: 9500 ngay bên dưới Header 64px để không che khuất thông tin tài khoản Admin và nút Đăng xuất
+// Đây là code để hiển thị / xử lý họa tiết mũi tên thương hiệu Gays Station mờ ở lớp nền dưới của Sidebar quản trị
+// Cách code hoạt động: Tái sử dụng thiết kế mũi tên vát chéo hướng lên góc phải của trang /project/login bằng gradient #0088FF / #60A5FA nhạt dần về trong suốt kèm nét mảnh #0088FF ở z-index: 0, không cản trở thao tác chuột
+function renderSidebarBrandMotifSvg() {
+  return `
+    <div class="sidebar-brand-motif" id="sidebarBrandMotif" aria-hidden="true">
+      <svg viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="gsSbArrowFill" x1="226" y1="24" x2="42" y2="238" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0088FF" stop-opacity="0.92" />
+            <stop offset="48%" stop-color="#60A5FA" stop-opacity="0.45" />
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="gsSbSlipstream" x1="248" y1="6" x2="68" y2="218" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#60A5FA" stop-opacity="0.38" />
+            <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="gsSbStrokePrimary" x1="238" y1="14" x2="60" y2="226" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0088FF" stop-opacity="0.95" />
+            <stop offset="68%" stop-color="#60A5FA" stop-opacity="0.55" />
+            <stop offset="100%" stop-color="#0088FF" stop-opacity="0" />
+          </linearGradient>
+          <linearGradient id="gsSbStrokeSecondary" x1="206" y1="8" x2="36" y2="196" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0088FF" stop-opacity="0.72" />
+            <stop offset="100%" stop-color="#0088FF" stop-opacity="0" />
+          </linearGradient>
+        </defs>
+        <path d="M138 14 L254 0 L246 122 L102 256 L36 256 Z" fill="url(#gsSbSlipstream)" />
+        <path d="M104 64 L226 36 L218 154 L182 125 L88 236 Q68 256 44 260 Q84 240 84 206 L84 140 L132 88 Z" fill="url(#gsSbArrowFill)" />
+        <path d="M90 50 L240 16 L232 162 M196 134 L106 242" stroke="url(#gsSbStrokePrimary)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="6" />
+        <path d="M74 38 L212 8 M208 178 L138 258" stroke="url(#gsSbStrokeSecondary)" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="miter" stroke-miterlimit="6" />
+      </svg>
+    </div>`;
+}
+
+// Đây là code để hiển thị / xử lý khung giao diện quản trị Master Layout, Sidebar thu gọn/mở rộng mượt mà kèm họa tiết thương hiệu và vị trí Toast dưới thanh Header
+// Cách code hoạt động: Khôi phục sớm trạng thái gs_sidebar_collapsed từ localStorage ngay trong thẻ head tránh giật khung, đặt SVG mũi tên nền dưới Sidebar ở z-index: 0, nút toggle xoay 180deg và vùng nội dung chính tự giãn rộng theo chiều rộng Sidebar
 function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboard', breadcrumb = 'Tổng quan', subtitle = '', headerActions = '', content = '', modals = '', scripts = '', currentUser = null, activeShift = 'morning', branchCount = null }) {
   // Cấu hình tài khoản mặc định (Admin) nếu chưa truyền currentUser
   const defaultUser = {
@@ -201,9 +235,21 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="/vendor/highcharts/highcharts.js"></script>
   <script src="/vendor/highcharts/highcharts-3d.js"></script>
+  <script>
+    (function() {
+      try {
+        if (window.localStorage && window.localStorage.getItem('gs_sidebar_collapsed') === '1') {
+          document.documentElement.classList.add('gs-sidebar-collapsed', 'gs-sidebar-boot');
+        }
+      } catch (err) {
+        window.__gsSidebarStorageBlocked = true;
+      }
+    })();
+  </script>
   <style>
     
     :root {
+      --sidebar-width: 260px;
       --primary: #0088FF;
       --primary-hover: #0070D1;
       --primary-light: #EBF5FF;
@@ -234,6 +280,16 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       --shadow-card: 0 4px 20px rgba(0, 136, 255, 0.04), 0 2px 8px rgba(17, 24, 39, 0.03);
       --shadow-header: 0 2px 10px rgba(0, 0, 0, 0.03);
       --shadow-modal: 0 20px 40px -10px rgba(15, 23, 42, 0.18), 0 8px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    html.gs-sidebar-collapsed {
+      --sidebar-width: 74px;
+    }
+
+    html.gs-sidebar-boot .admin-sidebar,
+    html.gs-sidebar-boot .sidebar-brand-motif,
+    html.gs-sidebar-boot .sidebar-toggle-btn svg {
+      transition: none !important;
     }
 
     * {
@@ -583,7 +639,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
 
     
     .admin-sidebar {
-      width: 260px;
+      width: var(--sidebar-width, 260px);
       background-color: var(--bg-surface);
       border-right: 1px solid var(--border-color);
       display: flex;
@@ -592,15 +648,44 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       position: sticky;
       top: 0;
       height: 100vh;
-      overflow-y: auto;
+      overflow: hidden;
       z-index: 101;
+      transition: width 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .sidebar-brand-motif {
+      position: absolute;
+      bottom: -16px;
+      left: -12px;
+      width: 240px;
+      height: 240px;
+      pointer-events: none;
+      user-select: none;
+      z-index: 0;
+      opacity: 0.16;
+      transition: opacity 200ms ease, transform 200ms ease;
+    }
+
+    .sidebar-brand-motif svg {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    html.gs-sidebar-collapsed .sidebar-brand-motif {
+      opacity: 0;
+      transform: translateY(6px);
     }
 
     .sidebar-brand {
-      height: 64px;
-      padding: 0 18px;
+      position: relative;
+      z-index: 1;
+      min-height: 64px;
+      padding: 0 10px 0 14px;
       display: flex;
       align-items: center;
+      justify-content: space-between;
+      gap: 8px;
       border-bottom: 1px solid var(--border-color);
       flex-shrink: 0;
       background-color: var(--bg-surface);
@@ -610,11 +695,66 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     .brand-group {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       text-decoration: none;
-      width: 100%;
+      min-width: 0;
+      flex: 1;
       overflow: hidden;
+    }
+
+    .sidebar-toggle-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      color: #475569;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
       flex-shrink: 0;
+      padding: 0;
+      transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+    }
+
+    .sidebar-toggle-btn:hover {
+      border-color: #0088FF;
+      background: #F5FAFF;
+      color: #0088FF;
+      box-shadow: 0 2px 6px rgba(0, 136, 255, 0.14);
+    }
+
+    .sidebar-toggle-btn:active {
+      transform: scale(0.95);
+    }
+
+    .sidebar-toggle-btn svg {
+      width: 15px !important;
+      height: 15px !important;
+      transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html.gs-sidebar-collapsed .sidebar-toggle-btn svg {
+      transform: rotate(180deg);
+    }
+
+    html.gs-sidebar-collapsed .sidebar-brand {
+      flex-direction: column;
+      justify-content: center;
+      padding: 10px 8px;
+      gap: 8px;
+    }
+
+    html.gs-sidebar-collapsed .brand-group {
+      flex: 0 0 auto;
+      width: auto;
+      justify-content: center;
+    }
+
+    html.gs-sidebar-collapsed .brand-text {
+      display: none;
     }
 
     
@@ -658,20 +798,6 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       line-height: 1.2;
       white-space: nowrap;
       overflow: hidden;
-    }
-
-    .sidebar-section {
-      padding: 16px 14px 12px;
-      flex: 1;
-    }
-
-    .sidebar-section-title {
-      font-size: 11px;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--text-light);
-      padding: 0 12px 10px;
     }
 
     
@@ -774,8 +900,12 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     .sidebar-section {
-      padding: 20px 14px 12px;
+      position: relative;
+      z-index: 1;
+      padding: 18px 14px 16px;
       flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
     }
 
     .sidebar-section-title {
@@ -785,6 +915,72 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       letter-spacing: 0.6px;
       color: var(--text-light);
       padding: 0 12px 10px;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: opacity 160ms ease;
+    }
+
+    .nav-link-label {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    html.gs-sidebar-collapsed .sidebar-section {
+      padding: 14px 11px 16px;
+    }
+
+    html.gs-sidebar-collapsed .sidebar-section-title {
+      display: none;
+    }
+
+    html.gs-sidebar-collapsed .nav-link {
+      justify-content: center;
+      padding: 11px 0;
+      gap: 0;
+    }
+
+    html.gs-sidebar-collapsed .nav-link-label {
+      display: none;
+    }
+
+    .gs-sidebar-tooltip {
+      position: fixed;
+      left: 84px;
+      top: 0;
+      transform: translateY(-50%) translateX(-4px);
+      background: #0F172A;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.3;
+      padding: 6px 11px;
+      border-radius: 7px;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 9600;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1), visibility 140ms ease;
+    }
+
+    .gs-sidebar-tooltip::before {
+      content: '';
+      position: absolute;
+      left: -4px;
+      top: 50%;
+      transform: translateY(-50%) rotate(45deg);
+      width: 8px;
+      height: 8px;
+      background: #0F172A;
+      border-radius: 1px;
+    }
+
+    .gs-sidebar-tooltip.is-visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(-50%) translateX(0);
     }
 
     .nav-list {
@@ -848,10 +1044,12 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     
     .admin-main {
       flex: 1;
+      width: 100%;
+      max-width: 100%;
+      min-width: 0;
       padding: 24px 32px;
       background-color: var(--bg-body);
-      max-width: calc(100vw - 256px);
-      overflow-x: hidden; 
+      overflow-x: hidden;
       will-change: transform, opacity;
       transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -1692,15 +1890,21 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
 </head>
 <body>
   <div class="admin-wrapper">
-    <aside class="admin-sidebar">
+    <aside class="admin-sidebar" id="adminSidebar">
       <div class="sidebar-brand">
-        <a href="/project" class="brand-group">
+        <a href="/project" class="brand-group" title="Gays Station - Bảng điều khiển">
           <img src="/img/Logo_Transparent.png" alt="GS Logo" class="brand-logo-img" onerror="this.src='/img/Logo.png'" />
           <div class="brand-text">
             <h1>GAYS <span style="color: #0088FF;">STATION</span></h1>
             <p>Quản lý Chuỗi Phòng tập</p>
           </div>
         </a>
+        <button type="button" id="sidebarToggleBtn" class="sidebar-toggle-btn" onclick="toggleAdminSidebar()" title="Thu gọn thanh điều hướng" aria-label="Thu gọn thanh điều hướng" aria-expanded="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="11 17 6 12 11 7"></polyline>
+            <polyline points="18 17 13 12 18 7"></polyline>
+          </svg>
+        </button>
       </div>
 
       <div class="sidebar-section">
@@ -1709,16 +1913,18 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
           <div class="sidebar-slime-bar" id="sidebarSlimeBar"></div>
           ${visibleNavItems.map(item => `
             <li>
-              <a href="${item.href}" class="nav-link ${activeNav === item.id ? 'active' : ''}">
+              <a href="${item.href}" class="nav-link ${activeNav === item.id ? 'active' : ''}" title="${item.label}" data-nav-label="${item.label}" aria-label="${item.label}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor">
                   ${item.icon}
                 </svg>
-                ${item.label}
+                <span class="nav-link-label">${item.label}</span>
               </a>
             </li>
           `).join('')}
         </ul>
       </div>
+
+      ${renderSidebarBrandMotifSvg()}
     </aside>
 
     <div class="admin-content-area">
@@ -1771,6 +1977,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
   </div>
 
   <div id="gsToastContainer"></div>
+  <div id="gsSidebarTooltip" class="gs-sidebar-tooltip" role="tooltip" aria-hidden="true"></div>
 
   <div id="gsConfirmModal" class="modal-overlay">
     <div class="modal-card" style="max-width: 420px;">
@@ -1982,6 +2189,127 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       if (timeBadge && SHIFT_HOURS_MAP[shiftKey]) {
         timeBadge.innerText = SHIFT_HOURS_MAP[shiftKey];
       }
+    }
+
+    const SIDEBAR_STORAGE_KEY = 'gs_sidebar_collapsed';
+    let sidebarCollapsedMemoryFallback = false;
+
+    function readSidebarCollapsedState() {
+      try {
+        if (window.localStorage) {
+          return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+        }
+      } catch (err) {
+        console.warn('[Gays Station Sidebar] Không thể đọc localStorage (trình duyệt chặn bộ nhớ), dùng trạng thái mở rộng mặc định.');
+      }
+      return Boolean(sidebarCollapsedMemoryFallback);
+    }
+
+    function saveSidebarCollapsedState(collapsed) {
+      sidebarCollapsedMemoryFallback = Boolean(collapsed);
+      try {
+        if (window.localStorage) {
+          window.localStorage.setItem(SIDEBAR_STORAGE_KEY, collapsed ? '1' : '0');
+        }
+      } catch (err) {
+        console.warn('[Gays Station Sidebar] Không thể lưu trạng thái Sidebar vào localStorage, giữ trạng thái tạm trong phiên hiện tại.');
+      }
+    }
+
+    function hideSidebarTooltip() {
+      const tip = document.getElementById('gsSidebarTooltip');
+      if (!tip) return;
+      tip.classList.remove('is-visible');
+      tip.setAttribute('aria-hidden', 'true');
+    }
+
+    function syncSidebarToggleButtonA11y(collapsed) {
+      const btn = document.getElementById('sidebarToggleBtn');
+      if (!btn) return;
+      const actionLabel = collapsed ? 'Mở rộng thanh điều hướng' : 'Thu gọn thanh điều hướng';
+      btn.setAttribute('title', actionLabel);
+      btn.setAttribute('aria-label', actionLabel);
+      btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+    }
+
+    function reflowContentAfterSidebarResize() {
+      updateSidebarSlime(false);
+      if (typeof Highcharts !== 'undefined' && Array.isArray(Highcharts.charts)) {
+        Highcharts.charts.forEach((chart) => {
+          if (chart && typeof chart.reflow === 'function') {
+            try { chart.reflow(); } catch (_) {}
+          }
+        });
+      }
+      try {
+        window.dispatchEvent(new Event('resize'));
+      } catch (_) {}
+    }
+
+    function applySidebarCollapsedState(collapsed, animate = false) {
+      const rootEl = document.documentElement;
+      if (!rootEl) return;
+      if (!animate) {
+        rootEl.classList.add('gs-sidebar-boot');
+      }
+      rootEl.classList.toggle('gs-sidebar-collapsed', Boolean(collapsed));
+      syncSidebarToggleButtonA11y(Boolean(collapsed));
+      hideSidebarTooltip();
+      if (!animate) {
+        const doneBoot = () => {
+          rootEl.classList.remove('gs-sidebar-boot');
+          updateSidebarSlime(false);
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(doneBoot);
+        } else {
+          setTimeout(doneBoot, 0);
+        }
+      } else {
+        setTimeout(reflowContentAfterSidebarResize, 250);
+      }
+    }
+
+    function toggleAdminSidebar() {
+      const rootEl = document.documentElement;
+      if (!rootEl) return;
+      rootEl.classList.remove('gs-sidebar-boot');
+      const nextCollapsed = !rootEl.classList.contains('gs-sidebar-collapsed');
+      saveSidebarCollapsedState(nextCollapsed);
+      applySidebarCollapsedState(nextCollapsed, true);
+    }
+    window.toggleAdminSidebar = toggleAdminSidebar;
+
+    function initAdminSidebar() {
+      const sidebar = document.getElementById('adminSidebar');
+      if (!sidebar) {
+        if (document.documentElement) {
+          document.documentElement.classList.remove('gs-sidebar-boot');
+        }
+        return;
+      }
+      const initialCollapsed = readSidebarCollapsedState() || (document.documentElement && document.documentElement.classList.contains('gs-sidebar-collapsed'));
+      applySidebarCollapsedState(initialCollapsed, false);
+
+      const tip = document.getElementById('gsSidebarTooltip');
+      sidebar.querySelectorAll('a.nav-link').forEach((link) => {
+        const showTip = () => {
+          if (!document.documentElement || !document.documentElement.classList.contains('gs-sidebar-collapsed') || !tip) return;
+          const label = link.getAttribute('data-nav-label') || link.getAttribute('title') || '';
+          if (!label) return;
+          const rect = link.getBoundingClientRect();
+          tip.innerText = label;
+          tip.style.left = Math.round(rect.right + 10) + 'px';
+          tip.style.top = Math.round(rect.top + rect.height / 2) + 'px';
+          tip.classList.add('is-visible');
+          tip.setAttribute('aria-hidden', 'false');
+        };
+        link.addEventListener('mouseenter', showTip);
+        link.addEventListener('mouseleave', hideSidebarTooltip);
+        link.addEventListener('focus', showTip);
+        link.addEventListener('blur', hideSidebarTooltip);
+        link.addEventListener('click', hideSidebarTooltip);
+      });
     }
 
     function updateSidebarSlime(animate = true) {
@@ -2798,13 +3126,17 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     });
 
     document.addEventListener('DOMContentLoaded', () => {
+      initAdminSidebar();
       setupSpaNavigation();
       initWorkingShift();
       initAllTablePaginations();
       setTimeout(() => updateSidebarSlime(false), 60);
       startHeaderRealtimeClock();
 
-      const savedShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+      let savedShift = 'morning';
+      try {
+        savedShift = (window.localStorage && window.localStorage.getItem('ACTIVE_SHIFT')) || 'morning';
+      } catch (_) {}
       if (typeof window.initDashboardCharts === 'function') {
         window.initDashboardCharts(savedShift);
       }
