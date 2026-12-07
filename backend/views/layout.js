@@ -97,7 +97,9 @@ function renderShiftHeader(user, isStaff, activeShift = 'morning') {
   }
 }
 
-function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboard', breadcrumb = 'Tổng quan', subtitle = '', headerActions = '', content = '', modals = '', scripts = '', currentUser = null, activeShift = 'morning' }) {
+// Đây là code để hiển thị / xử lý khung giao diện gốc (Master Layout), đồng bộ tổng chi nhánh trên Header, lớp phủ ConfirmModal (#gsConfirmModal), phạm vi phân trang bảng dữ liệu và chuyển ca trên Header giữ nguyên bộ lọc branch/date của trang Giao ca
+// Cách code hoạt động: Tiếp nhận branchCount trực tiếp từ MySQL để đồng bộ chuỗi "Toàn bộ hệ thống (X chi nhánh)" trên Header, nâng z-index #gsConfirmModal lên 1250 để đè lên modal chi tiết, đồng thời cập nhật setWorkingShift giữ nguyên query param branch và date khi chuyển ca ở /project/handover
+function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboard', breadcrumb = 'Tổng quan', subtitle = '', headerActions = '', content = '', modals = '', scripts = '', currentUser = null, activeShift = 'morning', branchCount = null }) {
   // Cấu hình tài khoản mặc định (Admin) nếu chưa truyền currentUser
   const defaultUser = {
     id: 'usr-5',
@@ -111,6 +113,9 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
   };
 
   const user = currentUser || defaultUser;
+  const resolvedBranchCount = typeof branchCount === 'number'
+    ? branchCount
+    : (typeof user.totalBranches === 'number' ? user.totalBranches : null);
   const isStaff = user.role && user.role.startsWith('STAFF_');
   const isManager = user.role === 'BRANCH_MANAGER';
   const isAdmin = user.role === 'SUPER_ADMIN';
@@ -136,7 +141,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       href: '/project/packages',
       label: 'Gói tập & Dịch vụ PT',
       icon: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
-      roles: ['SUPER_ADMIN']
+      roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
     {
       id: 'contracts',
@@ -317,11 +322,14 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       background: #FFFFFF;
       color: #64748B;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.16s ease, box-shadow 0.18s ease, color 0.16s ease, border-color 0.16s ease;
       line-height: 1.4;
       display: inline-flex;
       align-items: center;
       gap: 4px;
+    }
+    .chart-filter-btn:active {
+      transform: scale(0.97);
     }
     .chart-filter-btn:hover {
       background: #F8FAFC;
@@ -384,6 +392,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       position: absolute;
       top: 3px;
       bottom: 3px;
+      left: 0;
+      width: 86px;
       border-radius: 999px;
       pointer-events: none;
       z-index: 1;
@@ -399,10 +409,11 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
         inset -2px 0 4px rgba(255, 255, 255, 0.75),
         0 8px 20px -4px rgba(15, 23, 42, 0.10),
         0 3px 8px -2px rgba(0, 136, 255, 0.12);
-      transform-origin: center center;
-      transition: left 0.36s cubic-bezier(0.28, 1.35, 0.55, 1),
-                  width 0.36s cubic-bezier(0.28, 1.35, 0.55, 1),
-                  transform 0.22s cubic-bezier(0.28, 1.35, 0.55, 1),
+      transform-origin: left center;
+      transform: translate3d(0, 0, 0);
+      will-change: transform, opacity;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+                  opacity 0.18s ease,
                   filter 0.22s ease;
     }
 
@@ -439,7 +450,6 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     
     .shift-slime-pill.is-morphing,
     .shift-liquid-pill.is-morphing {
-      transform: scaleX(1.16) scaleY(0.92);
       filter: brightness(1.08);
     }
 
@@ -784,14 +794,18 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     
     .sidebar-slime-bar {
       position: absolute;
+      top: 0;
       left: 0;
       width: 4px;
+      height: 28px;
       background: var(--primary);
       border-radius: 0 4px 4px 0;
       pointer-events: none;
       z-index: 3;
       box-shadow: 0 0 10px rgba(0, 136, 255, 0.5);
-      transition: top 0.22s cubic-bezier(0.22, 1, 0.36, 1), height 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: center top;
+      will-change: transform, opacity;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
     }
 
     .nav-link {
@@ -804,7 +818,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       text-decoration: none;
       font-size: 13px;
       font-weight: 600;
-      transition: all 0.16s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.16s ease, box-shadow 0.18s ease, color 0.16s ease, border-color 0.16s ease;
       position: relative;
     }
 
@@ -814,7 +828,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     .nav-link:active {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
 
     .nav-link.active {
@@ -834,12 +848,13 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       background-color: var(--bg-body);
       max-width: calc(100vw - 256px);
       overflow-x: hidden; 
+      will-change: transform, opacity;
       transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .admin-main.is-transitioning {
       opacity: 0;
-      transform: translateY(6px);
+      transform: translate3d(0, 6px, 0);
     }
 
     .breadcrumb-row {
@@ -880,14 +895,18 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      transition: transform 0.16s ease, box-shadow 0.16s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, box-shadow 0.18s ease;
       min-height: 100px;
       box-sizing: border-box;
     }
 
     .kpi-card:hover {
-      transform: translateY(-2px);
+      transform: translate3d(0, -2px, 0);
       box-shadow: 0 8px 24px rgba(0, 136, 255, 0.08);
+    }
+
+    .kpi-card:active {
+      transform: translate3d(0, 0, 0) scale(0.985);
     }
 
     .kpi-info .label {
@@ -1026,7 +1045,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       gap: 7px;
       cursor: pointer;
       box-shadow: 0 4px 12px rgba(0, 136, 255, 0.22);
-      transition: all 0.16s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.16s ease, box-shadow 0.18s ease, color 0.16s ease, border-color 0.16s ease;
       text-decoration: none;
       white-space: nowrap;
     }
@@ -1037,7 +1056,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     .btn-primary:active {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
 
     .btn-secondary {
@@ -1050,7 +1069,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       font-size: 13px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.16s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.16s ease, box-shadow 0.18s ease, color 0.16s ease, border-color 0.16s ease;
       white-space: nowrap;
     }
 
@@ -1060,7 +1079,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     .btn-secondary:active {
-      transform: scale(0.96);
+      transform: scale(0.97);
     }
 
     
@@ -1207,7 +1226,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: all 0.16s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.16s ease, box-shadow 0.18s ease, color 0.16s ease, border-color 0.16s ease;
       flex-shrink: 0;
     }
 
@@ -1218,7 +1237,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     .btn-icon:active {
-      transform: scale(0.92);
+      transform: scale(0.97);
     }
 
     .btn-icon.lock:hover {
@@ -1287,7 +1306,9 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       background: #0088FF;
       border-radius: 999px;
       box-shadow: 0 1px 3px rgba(0, 136, 255, 0.4);
-      transition: left 0.22s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: left center;
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
     }
 
     .pagination-right {
@@ -1319,12 +1340,13 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       pointer-events: none;
       z-index: 1;
       transform: translate3d(0, 0, 0);
-      transition: transform 0.26s cubic-bezier(0.28, 1.35, 0.55, 1), width 0.2s ease;
+      will-change: transform;
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
       transform-origin: center center;
     }
 
     .page-active-glider.is-morphing {
-      transform: scaleX(1.18);
+      filter: brightness(1.06);
     }
 
     .pg-btn {
@@ -1341,7 +1363,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.16s ease;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, background-color 0.16s ease, box-shadow 0.18s ease, color 0.16s ease, border-color 0.16s ease;
       box-sizing: border-box;
     }
 
@@ -1500,6 +1522,10 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       opacity: 1;
       visibility: visible;
       pointer-events: auto;
+    }
+
+    #gsConfirmModal {
+      z-index: 1250;
     }
 
     .modal-card {
@@ -1694,8 +1720,12 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     <div class="admin-content-area">
       <header class="admin-header">
         <div class="header-left">
-          <div class="header-breadcrumb header-operational-status" style="display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums;">
+          <div class="header-breadcrumb header-operational-status" style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums;">
             <span id="headerLiveDate" class="header-realtime-clock" style="font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.01em;">${getFormattedRealtimeClock()}</span>
+            ${resolvedBranchCount !== null ? `
+              <span style="color: #CBD5E1; user-select: none;">|</span>
+              <span id="headerBranchScope" style="font-size: 12.5px; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">Toàn bộ hệ thống (${resolvedBranchCount} chi nhánh)</span>
+            ` : ''}
           </div>
         </div>
 
@@ -1794,7 +1824,9 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       const m = document.getElementById(modalId);
       if (m) {
         m.classList.remove('is-open');
-        document.body.style.overflow = '';
+        if (!document.querySelector('.modal-overlay.is-open')) {
+          document.body.style.overflow = '';
+        }
       }
     }
 
@@ -1854,20 +1886,21 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       if (!pill || !targetBtn) return;
 
       const targetLeft = targetBtn.offsetLeft;
-      const targetWidth = targetBtn.offsetWidth;
-      const currentLeft = parseFloat(pill.style.left) || pill.offsetLeft || 0;
+      const targetWidth = targetBtn.offsetWidth || 86;
+      const scaleRatio = targetWidth / 86;
+      const prevLeft = parseFloat(pill.dataset.x || '0');
 
-      if (Math.abs(targetLeft - currentLeft) > 3) {
+      if (Math.abs(targetLeft - prevLeft) > 3) {
         pill.classList.add('is-morphing');
-        pill.style.left = targetLeft + 'px';
-        pill.style.width = targetWidth + 'px';
-
+        pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + (scaleRatio * 1.1).toFixed(3) + ') scaleY(0.94)';
+        pill.dataset.x = String(targetLeft);
         setTimeout(() => {
+          pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
           pill.classList.remove('is-morphing');
-        }, 180);
+        }, 170);
       } else {
-        pill.style.left = targetLeft + 'px';
-        pill.style.width = targetWidth + 'px';
+        pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
+        pill.dataset.x = String(targetLeft);
       }
     }
 
@@ -1893,9 +1926,10 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
 
       if (window.location.pathname.includes('/project/handover')) {
         const mapped = (shiftKey === 'night') ? 'evening' : shiftKey;
-        const currentParam = new URLSearchParams(window.location.search).get('shift');
-        if (currentParam !== mapped) {
-          window.location.href = '/project/handover?shift=' + mapped;
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('shift') !== mapped) {
+          urlParams.set('shift', mapped);
+          window.location.href = '/project/handover?' + urlParams.toString();
           return;
         }
       }
@@ -1931,8 +1965,13 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
         if (animate) {
           animateLiquidGlassPill(pill, targetBtn);
         } else {
-          pill.style.left = targetBtn.offsetLeft + 'px';
-          pill.style.width = targetBtn.offsetWidth + 'px';
+          const targetLeft = targetBtn.offsetLeft;
+          const scaleRatio = (targetBtn.offsetWidth || 86) / 86;
+          pill.style.transition = 'none';
+          pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
+          pill.dataset.x = String(targetLeft);
+          void pill.offsetWidth;
+          pill.style.transition = '';
         }
       }
       const timeBadge = document.getElementById('shiftTimeBadge');
@@ -1946,15 +1985,17 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       const slimeBar = document.getElementById('sidebarSlimeBar');
       if (activeLink && slimeBar) {
         const top = activeLink.offsetTop + 6;
-        const height = activeLink.offsetHeight - 12;
+        const height = Math.max(14, activeLink.offsetHeight - 12);
+        const targetScaleY = height / 28;
         if (!animate) {
-          slimeBar.style.top = top + 'px';
-          slimeBar.style.height = height + 'px';
+          slimeBar.style.transition = 'none';
+          slimeBar.style.transform = 'translate3d(0, ' + top + 'px, 0) scaleY(' + targetScaleY.toFixed(3) + ')';
+          void slimeBar.offsetWidth;
+          slimeBar.style.transition = '';
         } else {
-          slimeBar.style.height = (height + 14) + 'px';
+          slimeBar.style.transform = 'translate3d(0, ' + top + 'px, 0) scaleY(' + ((height + 10) / 28).toFixed(3) + ')';
           setTimeout(() => {
-            slimeBar.style.top = top + 'px';
-            slimeBar.style.height = height + 'px';
+            slimeBar.style.transform = 'translate3d(0, ' + top + 'px, 0) scaleY(' + targetScaleY.toFixed(3) + ')';
           }, 90);
         }
       }
@@ -1978,7 +2019,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       const totalPages = Math.max(1, Math.ceil(total / rowsPerPage));
       let currentPage = 1;
 
-      const panel = table.closest('.data-panel') || table.parentElement;
+      const panel = table.closest('[data-pagination-scope]') || table.closest('.data-panel') || table.parentElement;
       let footer = panel.querySelector('.table-pagination-footer');
       if (!footer) {
         footer = document.createElement('div');
@@ -2073,23 +2114,22 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
           const normalWidth = 14;
           const maxLeft = trackWidth - normalWidth;
           const targetLeft = totalPages <= 1 ? 0 : Math.round(((page - 1) / (totalPages - 1)) * maxLeft);
+          const stretchScale = (24 / normalWidth).toFixed(3);
+          const prevLeft = parseFloat(thumb.dataset.x || '0');
 
           if (animateSlime) {
-            const currentLeft = parseFloat(thumb.style.left) || 0;
-            const isRight = targetLeft > currentLeft;
-            if (isRight) {
-              thumb.style.width = '26px';
-            } else {
-              thumb.style.left = Math.max(0, targetLeft - 5) + 'px';
-              thumb.style.width = '26px';
-            }
+            const stretchX = targetLeft > prevLeft ? prevLeft : Math.max(0, targetLeft - 4);
+            thumb.style.transform = 'translate3d(' + stretchX + 'px, 0, 0) scaleX(' + stretchScale + ')';
+            thumb.dataset.x = String(targetLeft);
             setTimeout(() => {
-              thumb.style.left = targetLeft + 'px';
-              thumb.style.width = normalWidth + 'px';
+              thumb.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(1)';
             }, 110);
           } else {
-            thumb.style.left = targetLeft + 'px';
-            thumb.style.width = normalWidth + 'px';
+            thumb.style.transition = 'none';
+            thumb.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(1)';
+            thumb.dataset.x = String(targetLeft);
+            void thumb.offsetWidth;
+            thumb.style.transition = '';
           }
         }
       }
@@ -2150,7 +2190,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
         { selector: '#contractTable', rows: 5, label: 'hợp đồng' },
         { selector: '#voucherTable', rows: 5, label: 'mã ưu đãi' },
         { selector: '#branchTable', rows: 5, label: 'chi nhánh' },
-        { selector: '#classTable', rows: 5, label: 'lớp học' }
+        { selector: '#classTable', rows: 5, label: 'lớp học' },
+        { selector: '#bookingTable', rows: 5, label: 'lịch hẹn' }
       ];
       mapping.forEach(m => {
         const el = document.querySelector(m.selector);
@@ -2351,12 +2392,15 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
 
         if (revChart && revChart.series && revChart.series.length > 0) {
           const mode = window.currentRevenueChartMode || 'months';
-          const shiftRevNum = parseInt((info.revenue || '6600000').replace(/[^0-9]/g, ''), 10) || 6600000;
+          const shiftRevNum = Number(info.revenueVal ?? (parseInt(String(info.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
+          const mRev = Number(syncStore.morning?.revenueVal ?? (parseInt(String(syncStore.morning?.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
+          const aRev = Number(syncStore.afternoon?.revenueVal ?? (parseInt(String(syncStore.afternoon?.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
+          const eRev = Number(syncStore.evening?.revenueVal ?? (parseInt(String(syncStore.evening?.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
           if (mode === 'shifts') {
             revChart.series[0].setData([
-              { y: 6600000, color: shiftKey === 'morning' ? '#0088FF' : '#94A3B8' },
-              { y: 8910000, color: shiftKey === 'afternoon' ? '#0088FF' : '#94A3B8' },
-              { y: 4750000, color: (shiftKey === 'evening' || shiftKey === 'night') ? '#0088FF' : '#94A3B8' }
+              { y: mRev, color: shiftKey === 'morning' ? '#0088FF' : '#94A3B8' },
+              { y: aRev, color: shiftKey === 'afternoon' ? '#0088FF' : '#94A3B8' },
+              { y: eRev, color: (shiftKey === 'evening' || shiftKey === 'night') ? '#0088FF' : '#94A3B8' }
             ], true, { duration: 350 });
             if (revChart.series[1]) {
               revChart.series[1].setData([6000000, 8000000, 4500000], true, { duration: 350 });
@@ -2435,14 +2479,17 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
 
       const mode = window.currentRevenueChartMode || 'months';
       let revCategories, revDataValues;
-      const shiftRevNum = parseInt((info.revenue || '6600000').replace(/[^0-9]/g, ''), 10) || 6600000;
+      const shiftRevNum = Number(info.revenueVal ?? (parseInt(String(info.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
+      const mRev = Number(syncStore.morning?.revenueVal ?? (parseInt(String(syncStore.morning?.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
+      const aRev = Number(syncStore.afternoon?.revenueVal ?? (parseInt(String(syncStore.afternoon?.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
+      const eRev = Number(syncStore.evening?.revenueVal ?? (parseInt(String(syncStore.evening?.revenue || '0').replace(/[^0-9]/g, ''), 10) || 0));
 
       if (mode === 'shifts') {
         revCategories = ['Ca Sáng', 'Ca Chiều', 'Ca Tối'];
         revDataValues = [
-          { y: 6600000, color: shiftKey === 'morning' ? '#0088FF' : '#94A3B8' },
-          { y: 8910000, color: shiftKey === 'afternoon' ? '#0088FF' : '#94A3B8' },
-          { y: 4750000, color: (shiftKey === 'evening' || shiftKey === 'night') ? '#0088FF' : '#94A3B8' }
+          { y: mRev, color: shiftKey === 'morning' ? '#0088FF' : '#94A3B8' },
+          { y: aRev, color: shiftKey === 'afternoon' ? '#0088FF' : '#94A3B8' },
+          { y: eRev, color: (shiftKey === 'evening' || shiftKey === 'night') ? '#0088FF' : '#94A3B8' }
         ];
       } else {
         revCategories = ['Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11'];
@@ -2670,10 +2717,14 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
             const newHeading = doc.getElementById('pageHeadingTitle');
             const newBreadcrumb = doc.getElementById('breadcrumbPath');
             const newBreadcrumbRow = doc.querySelector('.breadcrumb-row');
+            const newHeaderScope = doc.getElementById('headerBranchScope');
 
             if (newContent) document.getElementById('pageMainContent').innerHTML = newContent.innerHTML;
             if (newModals) document.getElementById('pageModalsContainer').innerHTML = newModals.innerHTML;
             if (newTitle) document.title = newTitle.innerText;
+            if (newHeaderScope && document.getElementById('headerBranchScope')) {
+              document.getElementById('headerBranchScope').innerText = newHeaderScope.innerText;
+            }
             if (newBreadcrumbRow && document.querySelector('.breadcrumb-row')) {
               document.querySelector('.breadcrumb-row').innerHTML = newBreadcrumbRow.innerHTML;
             } else {

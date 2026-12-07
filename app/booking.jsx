@@ -142,7 +142,12 @@ export default function BookingScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    userProfile,
+    selectedBranch: globalSelectedBranch,
+    createMemberBooking,
+    cancelMemberBooking
   } = useApp();
 
   // 1. Đây là code để kích hoạt tải phông chữ Plus Jakarta Sans trong React Native
@@ -207,8 +212,8 @@ export default function BookingScreen() {
   const [selectedDay, setSelectedDay] = useState(TODAY_DAY);
 
   // 1. Đây là code để quản lý chi nhánh đang chọn
-  // 2. Cách code hoạt động: Mặc định là chi nhánh Ways Station 342 Tô Ký
-  const [selectedBranch, setSelectedBranch] = useState('Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
+  // 2. Cách code hoạt động: Khởi tạo đồng bộ với chi nhánh từ AppContext
+  const [selectedBranch, setSelectedBranch] = useState(globalSelectedBranch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
 
   // 1. Đây là code để quản lý tab con trong khung chi tiết (Sự kiện / Lịch sử)
   // 2. Cách code hoạt động: 'events' là tab Sự kiện, 'history' là tab Lịch sử
@@ -239,13 +244,20 @@ export default function BookingScreen() {
   const [isTitleFocused, setIsTitleFocused] = useState(false);
   const [isContentFocused, setIsContentFocused] = useState(false);
 
-  // 1. Đây là code để lưu danh sách lịch hẹn cá nhân
-  // 2. Cách code hoạt động: Quản lý mảng các lịch hẹn cá nhân của người dùng tạo trong tab "Lịch hẹn"
-  const [personalEvents, setPersonalEvents] = useState([]);
-
-  // 1. Đây là code để lưu danh sách lịch tập dịch vụ / PT
-  // 2. Cách code hoạt động: Quản lý mảng các buổi đặt lịch tập dịch vụ hoặc tập cùng HLV PT trong tab "Lịch dịch vụ"
-  const [serviceEvents, setServiceEvents] = useState([]);
+  // Đây là code dẫn xuất trực tiếp lịch hẹn cá nhân và lịch dịch vụ từ cơ sở dữ liệu MySQL
+  // Cách code hoạt động: Đọc mockDb.bookings (loại trừ lịch đã hủy) và tách thành 2 mảng personalEvents và serviceEvents
+  const dbBookingsList = Array.isArray(mockDb?.bookings) ? mockDb.bookings : [];
+  const mappedBookings = dbBookingsList.filter(b => b.status !== 'CANCELED').map(b => ({
+    id: b.id,
+    dateKey: b.date || b.dateKey || '',
+    title: b.title || '',
+    time: b.startTime || b.time || '08:00',
+    content: b.notes || b.content || '',
+    type: String(b.type || '').toUpperCase() === 'SERVICE' || String(b.type || '').toLowerCase() === 'service' ? 'service' : 'appointment',
+    branch: b.branch || selectedBranch
+  }));
+  const personalEvents = mappedBookings.filter(ev => ev.type !== 'service');
+  const serviceEvents = mappedBookings.filter(ev => ev.type === 'service');
 
   // Ref cho thanh cuộn ngang 12 tháng
   const monthScrollRef = useRef(null);
@@ -331,7 +343,9 @@ export default function BookingScreen() {
 
   // 1. Đây là code để xử lý lưu lịch hẹn mới từ Modal Đặt lịch hẹn
   // 2. Cách code hoạt động: Kiểm tra tính hợp lệ của tiêu đề, thêm vào danh sách sự kiện và đóng popup
-  const handleSaveAppointment = () => {
+  // Đây là code để tạo lịch hẹn mới và đồng bộ trực tiếp vào MySQL thông qua AppContext
+  // Cách code hoạt động: Kiểm tra tiêu đề, gọi createMemberBooking gửi lên /api/member/bookings và đóng modal khi thành công
+  const handleSaveAppointment = async () => {
     if (!appointmentTitle.trim()) {
       if (Platform.OS === 'web') {
         window.alert('Vui lòng nhập tên lịch hẹn!');
@@ -341,18 +355,20 @@ export default function BookingScreen() {
       return;
     }
     const dateKey = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(selectedDay).padStart(2, '0')}`;
-    const newEvent = {
-      id: Date.now().toString(),
-      dateKey,
+    const res = await createMemberBooking({
+      memberName: userProfile?.fullName || userProfile?.name || 'Nguyễn Ngọc Liên',
+      branch: selectedBranch,
+      type: activeMainTab === 'service' ? 'SERVICE' : 'APPOINTMENT',
       title: appointmentTitle.trim(),
-      time: appointmentTime.trim() || '08:00',
-      content: appointmentContent.trim(),
-      type: activeMainTab
-    };
-    if (activeMainTab === 'service') {
-      setServiceEvents(prev => [newEvent, ...prev]);
-    } else {
-      setPersonalEvents(prev => [newEvent, ...prev]);
+      date: dateKey,
+      startTime: appointmentTime.trim() || '08:00',
+      notes: appointmentContent.trim()
+    });
+    if (res && !res.success) {
+      const msg = res.message || 'Không thể lưu lịch hẹn lên máy chủ!';
+      if (Platform.OS === 'web') window.alert(msg);
+      else Alert.alert('Lỗi', msg);
+      return;
     }
     setAppointmentTitle('');
     setAppointmentTime('08:00');
@@ -362,13 +378,14 @@ export default function BookingScreen() {
     setActiveSubTab('events');
   };
 
-  // 1. Đây là code để xóa một lịch khỏi danh sách
-  // 2. Cách code hoạt động: Xóa sự kiện theo id khỏi state tương ứng với tab đang chọn (personalEvents hoặc serviceEvents)
-  const handleDeleteEvent = id => {
-    if (activeMainTab === 'service') {
-      setServiceEvents(prev => prev.filter(ev => ev.id !== id));
-    } else {
-      setPersonalEvents(prev => prev.filter(ev => ev.id !== id));
+  // Đây là code để hủy một lịch hẹn đã đặt và cập nhật trạng thái xuống MySQL
+  // Cách code hoạt động: Gọi cancelMemberBooking truyền booking id để backend cập nhật bản ghi trong MySQL
+  const handleDeleteEvent = async id => {
+    const res = await cancelMemberBooking(id);
+    if (res && !res.success) {
+      const msg = res.message || 'Không thể hủy lịch hẹn!';
+      if (Platform.OS === 'web') window.alert(msg);
+      else Alert.alert('Lỗi', msg);
     }
   };
 
@@ -383,8 +400,9 @@ export default function BookingScreen() {
   // 2. Cách code hoạt động: Nếu đang ở tab 'service' thì lấy từ serviceEvents; nếu ở tab 'appointment' thì lấy từ personalEvents theo dateKey của ngày đang chọn
   const dayEvents = activeMainTab === 'service' ? serviceEvents.filter(ev => ev.dateKey === currentDateKey) : personalEvents.filter(ev => ev.dateKey === currentDateKey);
 
-  // Lọc danh sách chi nhánh theo từ khóa tìm kiếm
-  const filteredBranches = BRANCHES_LIST.filter(b => b.name.toLowerCase().includes(branchSearchText.toLowerCase()) || b.address.toLowerCase().includes(branchSearchText.toLowerCase()));
+  // Lọc danh sách chi nhánh đồng bộ từ MySQL theo từ khóa tìm kiếm
+  const effectiveBranchesList = (Array.isArray(mockDb?.branches) && mockDb.branches.length > 0) ? mockDb.branches : BRANCHES_LIST;
+  const filteredBranches = effectiveBranchesList.filter(b => b.name.toLowerCase().includes(branchSearchText.toLowerCase()) || b.address.toLowerCase().includes(branchSearchText.toLowerCase()));
 
   // Mảng thứ trong tuần
   const WEEKDAYS = currentLang === 'en' ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];

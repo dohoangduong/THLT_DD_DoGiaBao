@@ -270,13 +270,13 @@ function renderDashboardPage(data) {
 
   const revenue6Months = {
     labels: ['Tháng 6', 'Tháng 7', 'Tháng 8', 'Tháng 9', 'Tháng 10', 'Tháng 11'],
-    revenue: [4200000, 4800000, 5100000, 5600000, 6100000, totalRevenue || 6600000],
+    revenue: [4200000, 4800000, 5100000, 5600000, 6100000, Number(totalRevenue || 0)],
     target: [5000000, 5200000, 5500000, 5800000, 6200000, 6500000]
   };
 
-  const morningRev = (shiftSyncData && shiftSyncData.morning && shiftSyncData.morning.revenueVal) ? shiftSyncData.morning.revenueVal : 6600000;
-  const afternoonRev = (shiftSyncData && shiftSyncData.afternoon && shiftSyncData.afternoon.revenueVal) ? shiftSyncData.afternoon.revenueVal : 8910000;
-  const eveningRev = (shiftSyncData && shiftSyncData.evening && shiftSyncData.evening.revenueVal) ? shiftSyncData.evening.revenueVal : 4750000;
+  const morningRev = Number(shiftSyncData?.morning?.revenueVal ?? 0);
+  const afternoonRev = Number(shiftSyncData?.afternoon?.revenueVal ?? 0);
+  const eveningRev = Number(shiftSyncData?.evening?.revenueVal ?? 0);
 
   const shiftRevenue = {
     labels: ['Ca Sáng (06h–14h)', 'Ca Chiều (14h–22h)', 'Ca Tối (22h–06h)'],
@@ -285,7 +285,7 @@ function renderDashboardPage(data) {
   };
 
   const chartPayload = {
-    totalRevenue: totalRevenue || 6600000,
+    totalRevenue: Number(totalRevenue || 0),
     totalDebt,
     totalMembers,
     activeContracts,

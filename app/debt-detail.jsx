@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, SafeAreaView, StatusBar, Platform } from "react-native";
 import { useApp } from "../context/AppContext";
+import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -30,8 +31,21 @@ export default function DebtDetailScreen() {
   const {
     isDarkMode,
     colors,
-    t
+    t,
+    mockDb
   } = useApp();
+
+  // Đây là code để đồng bộ thông tin công nợ hợp đồng thực tế từ MySQL
+  // Cách code hoạt động: Lấy hợp đồng có công nợ hoặc hợp đồng mới nhất từ mockDb.contracts và quy đổi số tiền sang chuỗi hiển thị
+  const formatVnd = val => Math.max(0, Math.round(Number(val) || 0)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  const contractsList = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
+  const targetContract = contractsList.find(c => Number(c.remainingDebt || 0) > 0) || contractsList[0] || {};
+  const pkgNameText = String(targetContract.packageName || 'GÓI 1 THÁNG').toUpperCase();
+  const contractCodeText = targetContract.code || 'WTKM-05102026-5092';
+  const branchText = targetContract.branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12';
+  const totalAmountNum = Number(targetContract.totalAmount ?? targetContract.price ?? 320000);
+  const debtNum = Number(targetContract.remainingDebt ?? 0);
+  const paidNum = Math.max(0, Number(targetContract.paidAmount ?? (totalAmountNum - debtNum)));
 
   // 1. Đây là code để nạp phông chữ Plus Jakarta Sans
   // 2. Cách code hoạt động: useFonts tải bất đồng bộ các tệp font
@@ -47,7 +61,7 @@ export default function DebtDetailScreen() {
   const [isExpanded, setIsExpanded] = useState(false);
   return <SafeAreaView style={[styles.safeArea, {
     backgroundColor: isDarkMode ? '#0B1120' : '#F8FAFC'
-  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B1120' : '#FFFFFF'} /><View style={[styles.headerBar, {
+  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B1120' : '#FFFFFF'} /><ScreenTransitionWrapper type="sub"><View style={[styles.headerBar, {
       backgroundColor: isDarkMode ? '#0B1120' : '#FFFFFF',
       borderBottomColor: isDarkMode ? '#1E293B' : '#E2E8F0'
     }]}><TouchableOpacity style={styles.backButton} onPress={() => {
@@ -65,21 +79,21 @@ export default function DebtDetailScreen() {
         borderColor: isDarkMode ? '#334155' : '#E2E8F0'
       }]} onPress={() => setIsExpanded(!isExpanded)} activeOpacity={0.85}><View style={styles.summaryTopRow}><View style={styles.summaryInfoCol}><Text style={[styles.summaryPackageName, {
               color: isDarkMode ? '#F8FAFC' : '#0F172A'
-            }]}>GÓI 1 THÁNG</Text><Text style={styles.summaryContractCode}>WTKM-05102026-5092</Text><View style={styles.summaryAddressRow}><Ionicons name="location-outline" size={15} color="#0088FF" style={{
+            }]}>{pkgNameText}</Text><Text style={styles.summaryContractCode}>{contractCodeText}</Text><View style={styles.summaryAddressRow}><Ionicons name="location-outline" size={15} color="#0088FF" style={{
                 marginRight: 4
               }} /><Text style={[styles.summaryAddressText, {
                 color: isDarkMode ? '#94A3B8' : '#64748B'
-              }]}>Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12</Text></View></View><View style={styles.chevronBox}><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={isDarkMode ? '#CBD5E1' : '#1E293B'} /></View></View>{isExpanded && <View style={styles.expandableArea}><View style={[styles.dividerLine, {
+              }]}>{branchText}</Text></View></View><View style={styles.chevronBox}><Ionicons name={isExpanded ? 'chevron-up' : 'chevron-down'} size={20} color={isDarkMode ? '#CBD5E1' : '#1E293B'} /></View></View>{isExpanded && <View style={styles.expandableArea}><View style={[styles.dividerLine, {
             backgroundColor: isDarkMode ? '#334155' : '#F1F5F9'
           }]} /><View style={styles.summaryAmountRow}><View style={styles.summaryAmountCol}><Text style={[styles.amountLabel, {
                 color: isDarkMode ? '#94A3B8' : '#64748B'
               }]}>{t('totalPaymentLabel')}</Text><Text style={[styles.amountValue, {
                 color: isDarkMode ? '#F8FAFC' : '#0F172A'
-              }]}>320.000</Text></View><View style={styles.summaryAmountCol}><Text style={[styles.amountLabel, {
+              }]}>{formatVnd(totalAmountNum)}</Text></View><View style={styles.summaryAmountCol}><Text style={[styles.amountLabel, {
                 color: isDarkMode ? '#94A3B8' : '#64748B'
               }]}>{t('paidAmountLabel')}</Text><Text style={[styles.amountValue, {
                 color: isDarkMode ? '#F8FAFC' : '#0F172A'
-              }]}>320.000</Text></View></View></View>}</TouchableOpacity><View style={[styles.paymentHistoryCard, {
+              }]}>{formatVnd(paidNum)}</Text></View></View></View>}</TouchableOpacity><View style={[styles.paymentHistoryCard, {
         backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
         borderColor: isDarkMode ? '#334155' : '#E2E8F0'
       }]}><View style={styles.paymentCardHeader}><View style={[styles.receiptIconBox, {
@@ -88,17 +102,17 @@ export default function DebtDetailScreen() {
               color: isDarkMode ? '#F8FAFC' : '#0F172A'
             }]}>{t('paymentHistoryRound1')}</Text><Text style={[styles.paymentDateTimeText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
-            }]}>{t('paymentDateTimeVal')}</Text></View></View><View style={[styles.dividerLine, {
+            }]}>{targetContract.startDate ? `${targetContract.startDate} 18:00` : t('paymentDateTimeVal')}</Text></View></View><View style={[styles.dividerLine, {
           backgroundColor: isDarkMode ? '#334155' : '#F1F5F9'
         }]} /><View style={styles.paymentBodyRow}><View style={styles.paymentBodyCol}><Text style={[styles.paymentBodyLabel, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }]}>{t('paidAmountLabel')}</Text><Text style={[styles.paymentBodyValue, {
               color: isDarkMode ? '#F8FAFC' : '#0F172A'
-            }]}>320.000</Text></View><View style={styles.paymentBodyCol}><Text style={[styles.paymentBodyLabel, {
+            }]}>{formatVnd(paidNum)}</Text></View><View style={styles.paymentBodyCol}><Text style={[styles.paymentBodyLabel, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }]}>{t('remainingDebtLabel')}</Text><Text style={[styles.paymentBodyValue, {
-              color: '#16A34A'
-            }]}>0</Text></View></View><View style={[styles.dividerLine, {
+              color: debtNum > 0 ? '#EF4444' : '#16A34A'
+            }]}>{formatVnd(debtNum)}</Text></View></View><View style={[styles.dividerLine, {
           backgroundColor: isDarkMode ? '#334155' : '#F1F5F9',
           marginBottom: 0
         }]} /><View style={[styles.paymentFooterArea, {
@@ -107,9 +121,9 @@ export default function DebtDetailScreen() {
             color: isDarkMode ? '#94A3B8' : '#64748B'
           }]}>{t('paymentMethodType')}</Text><Text style={[styles.paymentFooterValue, {
             color: isDarkMode ? '#F8FAFC' : '#0F172A'
-          }]}>{t('paymentMethodCash')}</Text></View></View><View style={{
+          }]}>{targetContract.paymentMethod || t('paymentMethodCash')}</Text></View></View><View style={{
         height: 40
-      }} /></ScrollView></SafeAreaView>;
+      }} /></ScrollView></ScreenTransitionWrapper></SafeAreaView>;
 }
 
 // ==========================================

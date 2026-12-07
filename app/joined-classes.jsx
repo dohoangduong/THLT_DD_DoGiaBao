@@ -100,7 +100,10 @@ export default function JoinedClassesScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    userProfile,
+    unenrollCommunityClass
   } = useApp();
 
   // 1. Đây là code để nhận tham số đường dẫn (URL params) nếu có
@@ -123,53 +126,40 @@ export default function JoinedClassesScreen() {
   // 2. Cách code hoạt động: Lưu chuỗi người dùng gõ vào thanh tìm kiếm dạng viên thuốc
   const [searchText, setSearchText] = useState('');
 
-  // 1. Đây là code để quản lý danh sách lớp đã đăng ký
-  // 2. Cách code hoạt động: Khởi tạo từ localStorage, nếu chưa có thì gán INITIAL_DEFAULT_JOINED
-  const [joinedClasses, setJoinedClasses] = useState([]);
-
-  // 1. Đây là code nạp dữ liệu từ localStorage và lắng nghe thay đổi
-  // 2. Cách code hoạt động: Đọc STORAGE_JOINED_CLASSES, cập nhật vào state; nếu có tab khác thay đổi sẽ tự động đồng bộ lại
-  const loadJoinedClasses = useCallback(() => {
-    try {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        const raw = window.localStorage.getItem(STORAGE_JOINED_CLASSES);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            setJoinedClasses(parsed);
-            return;
-          }
-        }
-        window.localStorage.setItem(STORAGE_JOINED_CLASSES, JSON.stringify(INITIAL_DEFAULT_JOINED));
-        setJoinedClasses(INITIAL_DEFAULT_JOINED);
-      } else {
-        setJoinedClasses(INITIAL_DEFAULT_JOINED);
-      }
-    } catch {
-      setJoinedClasses(INITIAL_DEFAULT_JOINED);
+  // Đây là code dẫn xuất trực tiếp danh sách lớp đã tham gia từ cơ sở dữ liệu MySQL
+  // Cách code hoạt động: Đọc mockDb.classes lọc các lớp có ID hội viên hiện tại trong mảng enrolledMembers
+  const activeMemberId = userProfile?.id || 'm1';
+  const joinedClasses = useMemo(() => {
+    const dbClasses = Array.isArray(mockDb?.classes) ? mockDb.classes : [];
+    if (dbClasses.length > 0) {
+      return dbClasses.filter(c => Array.isArray(c.enrolledMembers) && c.enrolledMembers.includes(activeMemberId)).map(c => ({
+        id: c.id,
+        classId: c.id,
+        name: c.name || c.nameVi || '',
+        nameEn: c.nameEn || c.name || '',
+        dateText: c.dateText || c.dayKey || '24/10/2026',
+        timeText: c.timeText || `${c.startTime || '18:00'} - ${c.endTime || '19:00'}`,
+        instructor: c.instructor || '',
+        room: c.room || 'Studio 1',
+        branch: c.branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12',
+        status: 'registered'
+      }));
     }
-  }, []);
-  useEffect(() => {
-    loadJoinedClasses();
-    if (typeof window !== 'undefined') {
-      window.addEventListener('storage', loadJoinedClasses);
-      return () => {
-        window.removeEventListener('storage', loadJoinedClasses);
-      };
-    }
-  }, [loadJoinedClasses]);
+    return INITIAL_DEFAULT_JOINED;
+  }, [mockDb, activeMemberId]);
 
-  // 1. Đây là code để xử lý hủy đăng ký lớp học
-  // 2. Cách code hoạt động: Loại bỏ lớp học theo id khỏi danh sách joinedClasses, lưu lại vào localStorage để đồng bộ ngược về màn hình /community-classes
+  // Đây là code xử lý hủy đăng ký lớp học đồng bộ MySQL theo thời gian thực
+  // Cách code hoạt động: Gọi API unenrollCommunityClass để xóa ghi danh trong bảng class_enrollments và tự làm mới giao diện
   const handleCancelClass = classItem => {
-    const confirmCancel = () => {
-      const updated = joinedClasses.filter(item => item.id !== classItem.id);
-      setJoinedClasses(updated);
-      try {
-        if (typeof window !== 'undefined' && window.localStorage) {
-          window.localStorage.setItem(STORAGE_JOINED_CLASSES, JSON.stringify(updated));
-        }
-      } catch {}
+    const confirmCancel = async () => {
+      const targetId = classItem.classId || classItem.id;
+      const res = await unenrollCommunityClass(targetId);
+      if (res && !res.success) {
+        const errMsg = res.message || (currentLang === 'en' ? 'Failed to cancel class registration' : 'Không thể hủy đăng ký lớp học');
+        if (Platform.OS === 'web') window.alert(errMsg);
+        else Alert.alert(currentLang === 'en' ? 'Error' : 'Lỗi', errMsg);
+        return;
+      }
       const msg = currentLang === 'en' ? `Canceled registration for "${classItem.nameEn || classItem.name}"` : `Đã hủy lớp "${classItem.name}" thành công!`;
       if (Platform.OS === 'web') {
         window.alert(msg);

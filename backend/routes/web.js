@@ -4,7 +4,13 @@
 const express = require('express');
 const router = express.Router();
 const { MYSQL_OFFLINE_MESSAGE, isMysqlConnectionError, formatMysqlError } = require('../config/mysql');
-const { loadDbSnapshot } = require('../utils/db');
+const {
+  loadDbSnapshot,
+  normalizeHandoverShift,
+  getStandardShiftName,
+  normalizeDateDisplayVi
+} = require('../utils/db');
+const { toSqlDate } = require('../database/seed_mysql');
 const {
   authenticateAsync,
   getUserFromRequest,
@@ -149,7 +155,9 @@ router.use('/project', requireWebAuth, enforceWebRoleAccess);
 router.get('/project', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const currentUser = req.currentUser;
+    const currentUser = req.currentUser
+      ? { ...req.currentUser, totalBranches: db.branches.length }
+      : null;
     const isStaff = currentUser && currentUser.role && currentUser.role.startsWith('STAFF_');
 
     let activeShift = 'morning';
@@ -189,13 +197,25 @@ router.get('/project', async (req, res) => {
   }
 });
 
-// Đây là code để hiển thị màn hình Quản lý Hội viên (/project/user) từ MySQL
-// Cách code hoạt động: Đọc danh sách members và branches từ MySQL, kết xuất userView theo vai trò RBAC
-router.get('/project/user', async (req, res) => {
+// Đây là code để đính kèm tổng số chi nhánh thực tế từ MySQL vào thông tin người dùng hiện tại trước khi kết xuất HTML
+// Cách code hoạt động: Gắn thuộc tính totalBranches theo độ dài mảng db.branches để Header luôn khớp 100% với dropdown lọc chi nhánh
+function withBranchScope(user, db) {
+  return user ? { ...user, totalBranches: Array.isArray(db?.branches) ? db.branches.length : 0 } : null;
+}
+
+// Đây là code để hiển thị màn hình Quản lý Hội viên (/project/user và /project/members) từ MySQL
+// Cách code hoạt động: Đọc members, branches, contracts, packages và memberAddons từ MySQL, kết xuất userView theo vai trò RBAC kèm tra cứu gói hiện tại & trừ lượt Add-on
+router.get(['/project/user', '/project/members'], async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const html = renderUserPage(db.users, db.branches, req.currentUser);
+    const html = renderUserPage(db.users, db.branches, withBranchScope(req.currentUser, db), {
+      contracts: db.contracts,
+      packages: db.packages,
+      memberAddons: db.memberAddons
+    });
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
     return res.status(200).send(html);
   } catch (error) {
     return renderWebDbError(res, error);
@@ -207,8 +227,9 @@ router.get('/project/user', async (req, res) => {
 router.get('/project/packages', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const html = renderPackagePage(db.packages, req.currentUser);
+    const html = renderPackagePage(db.packages, withBranchScope(req.currentUser, db));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     return res.status(200).send(html);
   } catch (error) {
     return renderWebDbError(res, error);
@@ -216,12 +237,20 @@ router.get('/project/packages', async (req, res) => {
 });
 
 // Đây là code để hiển thị màn hình Quản lý Hợp đồng & Công nợ (/project/contracts) từ MySQL
-// Cách code hoạt động: Đọc contracts, members, membership_packages, branches từ MySQL và kết xuất contractView
+// Cách code hoạt động: Đọc contracts, members, membership_packages, branches, memberAddons từ MySQL và kết xuất contractView kèm đăng ký mô-đun & nâng hạng thẻ
 router.get('/project/contracts', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const html = renderContractPage(db.contracts, db.users, db.packages, db.branches, req.currentUser);
+    const html = renderContractPage(
+      db.contracts,
+      db.users,
+      db.packages,
+      db.branches,
+      withBranchScope(req.currentUser, db),
+      db.memberAddons
+    );
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
     return res.status(200).send(html);
   } catch (error) {
     return renderWebDbError(res, error);
@@ -233,7 +262,7 @@ router.get('/project/contracts', async (req, res) => {
 router.get('/project/classes', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const html = renderClassPage(db.classes, db.bookings, db.branches, req.currentUser);
+    const html = renderClassPage(db.classes, db.bookings, db.branches, withBranchScope(req.currentUser, db));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(html);
   } catch (error) {
@@ -246,7 +275,7 @@ router.get('/project/classes', async (req, res) => {
 router.get('/project/vouchers', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const html = renderVoucherPage(db.vouchers, req.currentUser);
+    const html = renderVoucherPage(db.vouchers, withBranchScope(req.currentUser, db));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(html);
   } catch (error) {
@@ -259,7 +288,7 @@ router.get('/project/vouchers', async (req, res) => {
 router.get('/project/branches', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const html = renderBranchPage(db.branches, db.notifications, req.currentUser);
+    const html = renderBranchPage(db.branches, db.notifications, withBranchScope(req.currentUser, db));
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     return res.status(200).send(html);
   } catch (error) {
@@ -268,52 +297,83 @@ router.get('/project/branches', async (req, res) => {
 });
 
 // Đây là code để hiển thị màn hình Giao ca & Sổ quỹ (/project/handover) từ MySQL
-// Cách code hoạt động: Tổng hợp cash_transactions và handover_records theo ca/chi nhánh từ MySQL và kết xuất handoverView hỗ trợ in biên bản A4
+// Cách code hoạt động: Đồng bộ chính xác mã chi nhánh (CS01..CS19), ngày nghiệp vụ (dd/mm/yyyy) và 3 ca trực chuẩn với Header từ MySQL, sau đó kết xuất handoverView
 router.get('/project/handover', async (req, res) => {
   try {
     const db = await loadDbSnapshot();
-    const currentUser = req.currentUser;
-    const isStaff = currentUser && (
+    const currentUser = withBranchScope(req.currentUser, db);
+    const isStaff = Boolean(currentUser && (
       currentUser.role === 'STAFF_MORNING' ||
       currentUser.role === 'STAFF_AFTERNOON' ||
       currentUser.role === 'STAFF_EVENING'
-    );
+    ));
+
+    const defaultBranchObj = db.branches.find((b) => b.shortCode === 'CS01' || b.id === 'br-1') || db.branches[0] || {
+      id: 'br-1',
+      shortCode: 'CS01',
+      name: 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12',
+      address: '342 Tô Ký, Tân Chánh Hiệp, Quận 12, TP.HCM'
+    };
 
     let activeShift = 'morning';
-    let activeShiftName = 'Ca Sáng (06:00 – 14:00)';
-    let activeBranch = 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12';
-    let activeBranchCode = 'CS01';
+    let activeBranchId = defaultBranchObj.id;
+    let activeBranchCode = defaultBranchObj.shortCode || 'CS01';
+    let activeBranch = defaultBranchObj.name;
+    let activeBranchAddress = defaultBranchObj.address || defaultBranchObj.name;
 
     if (isStaff) {
-      if (currentUser.role === 'STAFF_AFTERNOON') {
-        activeShift = 'afternoon';
-        activeShiftName = 'Ca Chiều (14:00 – 22:00)';
-      } else if (currentUser.role === 'STAFF_EVENING') {
-        activeShift = 'evening';
-        activeShiftName = 'Ca Tối (22:00 – 06:00)';
-      }
+      if (currentUser.role === 'STAFF_AFTERNOON') activeShift = 'afternoon';
+      else if (currentUser.role === 'STAFF_EVENING') activeShift = 'evening';
+      else activeShift = 'morning';
+
+      const staffBranch = db.branches.find((b) => b.id === currentUser.branchId) || defaultBranchObj;
+      activeBranchId = staffBranch.id;
+      activeBranchCode = staffBranch.shortCode || 'CS01';
+      activeBranch = staffBranch.name;
+      activeBranchAddress = staffBranch.address || staffBranch.name;
     } else {
-      const selectedShift = req.query.shift || req.cookies?.gs_shift;
-      if (selectedShift) {
-        activeShift = selectedShift;
-        if (activeShift === 'afternoon') activeShiftName = 'Ca Chiều (14:00 – 22:00)';
-        else if (activeShift === 'evening') activeShiftName = 'Ca Tối (22:00 – 06:00)';
-        else if (activeShift === 'all') activeShiftName = 'Tất cả ca trực';
-        else if (activeShift === 'morning') activeShiftName = 'Ca Sáng (06:00 – 14:00)';
-      }
-      if (req.query.branch) {
-        activeBranch = req.query.branch;
+      const selectedShift = req.query.shift || req.cookies?.gs_shift || 'morning';
+      activeShift = normalizeHandoverShift(selectedShift);
+
+      if (req.query.branch === 'all') {
+        activeBranchId = 'all';
+        activeBranchCode = 'all';
+        activeBranch = 'Tất cả chi nhánh';
+        activeBranchAddress = `Hệ thống ${db.branches.length} cơ sở Gays Station tại TP.HCM`;
+      } else if (req.query.branch) {
+        const rawBranch = String(req.query.branch).trim();
+        const matchedBranch = db.branches.find(
+          (b) => b.shortCode === rawBranch || b.id === rawBranch || b.code === rawBranch || b.name === rawBranch
+        );
+        if (matchedBranch) {
+          activeBranchId = matchedBranch.id;
+          activeBranchCode = matchedBranch.shortCode || 'CS01';
+          activeBranch = matchedBranch.name;
+          activeBranchAddress = matchedBranch.address || matchedBranch.name;
+        }
       }
     }
+
+    const activeShiftName = getStandardShiftName(activeShift);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const nowDt = new Date();
+    const todayVi = `${pad2(nowDt.getDate())}/${pad2(nowDt.getMonth() + 1)}/${nowDt.getFullYear()}`;
+    const hasTodayTx = Array.isArray(db.transactions) && db.transactions.some((tx) => tx.date === todayVi);
+    const defaultDateVi = hasTodayTx ? todayVi : '24/11/2026';
+    const selectedDate = normalizeDateDisplayVi(req.query.date, defaultDateVi);
+    const selectedSqlDate = toSqlDate(selectedDate, hasTodayTx ? toSqlDate(todayVi) : '2026-11-24');
 
     const html = renderHandoverPage({
       currentUser,
       isStaff,
       activeShift,
       activeShiftName,
+      activeBranchId,
       activeBranch,
       activeBranchCode,
-      selectedDate: req.query.date || '24/11/2026',
+      activeBranchAddress,
+      selectedDate,
+      selectedSqlDate,
       transactions: db.transactions,
       handovers: db.handovers,
       branches: db.branches

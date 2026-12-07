@@ -85,7 +85,34 @@ const BRANCHES_DATA = [
 export default function HomeScreen() {
   // 1. Đây là code để khai báo hook useApp và các biến giao diện, ngôn ngữ, chi nhánh, dữ liệu cơ sở dữ liệu
   // 2. Cách code hoạt động: Đặt khai báo const { isDarkMode, currentLang, colors, t, selectedBranch, setSelectedBranch, mockDb } = useApp() lên hàng đầu tiên ngay sau khi mở hàm component HomeScreen
-  const { isDarkMode, currentLang, colors, t, selectedBranch, setSelectedBranch, mockDb } = useApp();
+  const { isDarkMode, currentLang, colors, t, selectedBranch, setSelectedBranch, mockDb, unreadNotificationCount } = useApp();
+
+  // Đây là code để chuẩn hóa và đồng bộ danh sách gói tập, hợp đồng đang hoạt động từ MySQL
+  // Cách code hoạt động: Đọc từ mockDb.packages và mockDb.contracts; định dạng lại đơn giá dấu chấm phân cách nghìn
+  const formatVndDot = (val, fallback) => {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return fallback;
+    return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+  const dbPackagesList = Array.isArray(mockDb?.packages) ? mockDb.packages : [];
+  const resolveHomePkg = (ids, kw, fallback) => {
+    const found = dbPackagesList.find(p => ids.includes(String(p.id)) || String(p.name || '').toLowerCase().includes(kw));
+    const durationVal = found?.duration || (found?.durationDays ? `${found.durationDays} ngày` : (found?.sessions ? `${found.sessions} buổi` : fallback.duration));
+    return {
+      id: found?.id || fallback.id,
+      name: found?.name || fallback.name,
+      price: formatVndDot(found?.price, fallback.price),
+      type: found?.type || fallback.type,
+      duration: durationVal,
+    };
+  };
+  const pkg1Month = resolveHomePkg(['pkg-1', 'month_1'], '1 tháng', { id: 'month_1', name: 'Gói 1 tháng', price: '320.000', type: 'HOI_VIEN', duration: '1 tháng' });
+  const pkg3Plus1 = resolveHomePkg(['pkg-2', 'month_3_plus_1'], '3 + 1', { id: 'month_3_plus_1', name: 'Gói 3 + 1 tháng', price: '960.000', type: 'HOI_VIEN', duration: '4 tháng' });
+  const pkgPt3 = resolveHomePkg(['pkg-3', 'pt_3'], 'pt 3', { id: 'pt_3', name: 'Gói PT 3 buổi', price: '900.000', type: 'DICH_VU', duration: '3 buổi' });
+  const pkgPt12 = resolveHomePkg(['pkg-4', 'pt_12'], 'pt 12', { id: 'pt_12', name: 'Gói PT 12 buổi', price: '3.200.000', type: 'DICH_VU', duration: '12 buổi' });
+  const dbContractsList = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
+  const activeMemberContract = dbContractsList.find(c => c.type === 'HOI_VIEN' || c.type === 'membership') || null;
+  const activeServiceContract = dbContractsList.find(c => c.type === 'DICH_VU' || c.type === 'service') || null;
 
   // 1. Đây là code để kích hoạt tải phông chữ Plus Jakarta Sans trong React Native
   // 2. Cách code hoạt động: useFonts tải bất đồng bộ các tệp font; khi hoàn tất, biến fontsLoaded sẽ chuyển thành true
@@ -1065,7 +1092,7 @@ export default function HomeScreen() {
                       <Text style={styles.bannerHotDealTagText}>ƯU ĐÃI HỘI VIÊN MỚI</Text>
                     </View>
                     <Text style={styles.bannerBlueDealMainTitle} numberOfLines={1}>
-                      GÓI 3 + 1 THÁNG CHỈ 960.000Đ
+                      {`${pkg3Plus1.name.toUpperCase()} CHỈ ${pkg3Plus1.price}Đ`}
                     </Text>
                     <View style={styles.bannerBlueBadgesRow}>
                       <View style={styles.bannerBlueBadgeItem}>
@@ -1082,18 +1109,28 @@ export default function HomeScreen() {
                       </View>
                     </View>
                     {/* Nút bấm CTA xem chi tiết gói */}
-                    <TouchableOpacity
+                    <ScalePressable
                       activeOpacity={0.85}
+                      activeScale={0.97}
                       onPress={() => {
                         if (!bannerHasMovedRef.current) {
-                          router.push('/package-detail');
+                          router.push({
+                            pathname: '/package-detail',
+                            params: {
+                              id: pkg3Plus1.id,
+                              name: pkg3Plus1.name.toUpperCase(),
+                              price: pkg3Plus1.price,
+                              type: 'HOI_VIEN',
+                              duration: pkg3Plus1.duration
+                            }
+                          });
                         }
                       }}
                       style={styles.bannerBlueCtaBtn}
                     >
                       <Text style={styles.bannerBlueCtaText}>Xem chi tiết gói</Text>
                       <Ionicons name="chevron-forward" size={11} color="#0052D4" style={{ marginLeft: 2 }} />
-                    </TouchableOpacity>
+                    </ScalePressable>
                   </View>
                 </View>
 
@@ -1247,8 +1284,11 @@ export default function HomeScreen() {
           */}
             <ScalePressable
               activeOpacity={0.85}
-              activeScale={0.96}
-              onPress={() => router.push('/contract-detail')}
+              activeScale={0.97}
+              onPress={() => router.push({
+                pathname: '/contract-detail',
+                params: { id: (contractType === 'HOI_VIEN' ? activeMemberContract?.id : activeServiceContract?.id) || '' }
+              })}
               style={[styles.contractCard, { backgroundColor: isDarkMode ? '#1E293B' : '#F8FAFC', borderColor: colors.cardBorder }]}
             >
 
@@ -1263,7 +1303,16 @@ export default function HomeScreen() {
                     style={{ marginRight: 8 }}
                   />
                   <Text style={[styles.packageNameText, { color: colors.textPrimary }]}>
-                    {contractType === 'HOI_VIEN' ? t('packageBadge') : t('packagePt3Sessions')}
+                    {(() => {
+                      const activeC = contractType === 'HOI_VIEN' ? activeMemberContract : activeServiceContract;
+                      if (activeC?.packageName) {
+                        if (currentLang === 'en' && String(activeC.packageName).toLowerCase().includes('1 tháng')) {
+                          return t('packageBadge');
+                        }
+                        return String(activeC.packageName).toUpperCase();
+                      }
+                      return contractType === 'HOI_VIEN' ? t('packageBadge') : t('packagePt3Sessions');
+                    })()}
                   </Text>
                 </View>
 
@@ -1278,7 +1327,7 @@ export default function HomeScreen() {
               {/* Hàng dưới: Chia đều làm 3 cột thông tin */}
               <View style={styles.contractStatsRow}>
 
-                {/* Cột 1: Số buổi đã tập (8 cho Hội viên, 1 cho Dịch vụ PT) */}
+                {/* Cột 1: Số buổi đã tập (đồng bộ MySQL) */}
                 <View style={styles.statColumn}>
                   <View style={styles.statLabelRow}>
                     <Ionicons name="checkmark-done" size={16} color="#007AFF" style={{ marginRight: 4 }} />
@@ -1287,11 +1336,11 @@ export default function HomeScreen() {
                     </Text>
                   </View>
                   <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                    {contractType === 'HOI_VIEN' ? 8 : 1}
+                    {contractType === 'HOI_VIEN' ? (activeMemberContract?.workedDays ?? 8) : (activeServiceContract?.workedDays ?? 1)}
                   </Text>
                 </View>
 
-                {/* Cột 2: Số ngày còn lại (Hội viên: 11 ngày) hoặc Số buổi còn lại (Dịch vụ PT: 2 buổi) */}
+                {/* Cột 2: Số ngày còn lại hoặc Số buổi còn lại (đồng bộ MySQL) */}
                 <View style={styles.statColumn}>
                   <View style={styles.statLabelRow}>
                     <Ionicons
@@ -1305,11 +1354,11 @@ export default function HomeScreen() {
                     </Text>
                   </View>
                   <Text style={[styles.statValue, { color: colors.textPrimary }]}>
-                    {contractType === 'HOI_VIEN' ? 11 : 2}
+                    {contractType === 'HOI_VIEN' ? (activeMemberContract?.remainingDays ?? 11) : (activeServiceContract?.remainingSessions ?? activeServiceContract?.remainingDays ?? 2)}
                   </Text>
                 </View>
 
-                {/* Cột 3: Ngày hết hạn gói */}
+                {/* Cột 3: Ngày hết hạn gói (đồng bộ MySQL) */}
                 <View style={styles.statColumn}>
                   <View style={styles.statLabelRow}>
                     <Ionicons name="calendar-outline" size={16} color="#007AFF" style={{ marginRight: 4 }} />
@@ -1317,7 +1366,9 @@ export default function HomeScreen() {
                       {t('expiryDate')}
                     </Text>
                   </View>
-                  <Text style={[styles.statValueDate, { color: colors.textPrimary }]}>05/11/2026</Text>
+                  <Text style={[styles.statValueDate, { color: colors.textPrimary }]}>
+                    {(contractType === 'HOI_VIEN' ? activeMemberContract?.endDate : activeServiceContract?.endDate) || '05/11/2026'}
+                  </Text>
                 </View>
 
               </View>
@@ -1688,20 +1739,21 @@ export default function HomeScreen() {
               {packageTab === 'HOI_VIEN' ? (
                 <>
                   {/* 
-                  1. Đây là code để hiển thị Thẻ gói 1: "Gói 1 tháng" (320.000) có thể bấm được
-                  2. Cách code hoạt động: Sử dụng TouchableOpacity activeOpacity={0.8}, khi nhấn kích hoạt router.push('/package-detail') truyền tham số id, tên, giá, loại gói và thời hạn 1 tháng
+                  1. Đây là code để hiển thị Thẻ gói 1: "Gói 1 tháng" đồng bộ đơn giá MySQL và phản hồi chạm mượt
+                  2. Cách code hoạt động: Sử dụng ScalePressable activeScale={0.97}, khi nhấn kích hoạt router.push('/package-detail') truyền thông số sống từ MySQL
                 */}
-                  <TouchableOpacity
+                  <ScalePressable
                     style={[styles.packageCard, { backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', borderColor: isDarkMode ? '#334155' : '#F1F5F9' }]}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
+                    activeScale={0.97}
                     onPress={() => router.push({
                       pathname: '/package-detail',
                       params: {
-                        id: 'month_1',
-                        name: 'GÓI 1 THÁNG',
-                        price: '320.000',
+                        id: pkg1Month.id,
+                        name: pkg1Month.name.toUpperCase(),
+                        price: pkg1Month.price,
                         type: 'HOI_VIEN',
-                        duration: '1 tháng',
+                        duration: pkg1Month.duration,
                       }
                     })}
                   >
@@ -1717,30 +1769,31 @@ export default function HomeScreen() {
                       />
                     </View>
 
-                    {/* Thông tin tên gói và giá tiền ở nửa dưới với typography tinh tế */}
+                    {/* Thông tin tên gói và giá tiền ở nửa dưới đồng bộ MySQL */}
                     <View style={styles.packageInfoContainer}>
                       <Text style={[styles.packageNameLabel, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
-                        {t('packageMonth')}
+                        {currentLang === 'vi' ? pkg1Month.name : t('packageMonth')}
                       </Text>
-                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>320.000</Text>
+                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>{pkg1Month.price}</Text>
                     </View>
-                  </TouchableOpacity>
+                  </ScalePressable>
 
                   {/* 
-                  1. Đây là code để hiển thị Thẻ gói 2: "Gói 3 + 1 tháng" (960.000) có thể bấm được
-                  2. Cách code hoạt động: Sử dụng TouchableOpacity, khi click chuyển sang màn hình Chi tiết gói tập với gói 4 tháng
+                  1. Đây là code để hiển thị Thẻ gói 2: "Gói 3 + 1 tháng" đồng bộ đơn giá MySQL thời gian thực
+                  2. Cách code hoạt động: Sử dụng ScalePressable activeScale={0.97}, khi click chuyển sang màn hình Chi tiết gói tập với giá mới nhất từ CSDL
                 */}
-                  <TouchableOpacity
+                  <ScalePressable
                     style={[styles.packageCard, { backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', borderColor: isDarkMode ? '#334155' : '#F1F5F9' }]}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
+                    activeScale={0.97}
                     onPress={() => router.push({
                       pathname: '/package-detail',
                       params: {
-                        id: 'month_3_plus_1',
-                        name: 'GÓI 3 + 1 THÁNG',
-                        price: '960.000',
+                        id: pkg3Plus1.id,
+                        name: pkg3Plus1.name.toUpperCase(),
+                        price: pkg3Plus1.price,
                         type: 'HOI_VIEN',
-                        duration: '4 tháng',
+                        duration: pkg3Plus1.duration,
                       }
                     })}
                   >
@@ -1755,32 +1808,33 @@ export default function HomeScreen() {
                       />
                     </View>
 
-                    {/* Thông tin tên gói và giá tiền ở nửa dưới với typography tinh tế */}
+                    {/* Thông tin tên gói và giá tiền ở nửa dưới đồng bộ MySQL */}
                     <View style={styles.packageInfoContainer}>
                       <Text style={[styles.packageNameLabel, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
-                        {t('packageMonthPlus')}
+                        {currentLang === 'vi' ? pkg3Plus1.name : t('packageMonthPlus')}
                       </Text>
-                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>960.000</Text>
+                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>{pkg3Plus1.price}</Text>
                     </View>
-                  </TouchableOpacity>
+                  </ScalePressable>
                 </>
               ) : (
                 <>
                   {/* 
-                  1. Đây là code để hiển thị Thẻ dịch vụ PT 1: "Gói PT 3 buổi" (900.000) có thể bấm được
-                  2. Cách code hoạt động: Sử dụng TouchableOpacity, khi click chuyển sang /package-detail với loại DICH_VU và thời hạn 3 buổi
+                  1. Đây là code để hiển thị Thẻ dịch vụ PT 1: "Gói PT 3 buổi" đồng bộ đơn giá MySQL
+                  2. Cách code hoạt động: Sử dụng ScalePressable activeScale={0.97}, khi click chuyển sang /package-detail với loại DICH_VU
                 */}
-                  <TouchableOpacity
+                  <ScalePressable
                     style={[styles.packageCard, { backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', borderColor: isDarkMode ? '#334155' : '#F1F5F9' }]}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
+                    activeScale={0.97}
                     onPress={() => router.push({
                       pathname: '/package-detail',
                       params: {
-                        id: 'pt_3',
-                        name: 'GÓI PT 3 BUỔI',
-                        price: '900.000',
+                        id: pkgPt3.id,
+                        name: pkgPt3.name.toUpperCase(),
+                        price: pkgPt3.price,
                         type: 'DICH_VU',
-                        duration: '3 buổi',
+                        duration: pkgPt3.duration,
                       }
                     })}
                   >
@@ -1796,30 +1850,31 @@ export default function HomeScreen() {
                       />
                     </View>
 
-                    {/* Thông tin tên gói dịch vụ PT 3 buổi và giá 900.000 */}
+                    {/* Thông tin tên gói dịch vụ PT 3 buổi và đơn giá MySQL */}
                     <View style={styles.packageInfoContainer}>
                       <Text style={[styles.packageNameLabel, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
-                        {t('packagePt3Label')}
+                        {currentLang === 'vi' ? pkgPt3.name : t('packagePt3Label')}
                       </Text>
-                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>900.000</Text>
+                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>{pkgPt3.price}</Text>
                     </View>
-                  </TouchableOpacity>
+                  </ScalePressable>
 
                   {/* 
-                  1. Đây là code để hiển thị Thẻ dịch vụ PT 2: "Gói PT 12 buổi" (3.200.000) có thể bấm được
-                  2. Cách code hoạt động: Sử dụng TouchableOpacity, khi click chuyển sang /package-detail với loại DICH_VU và thời hạn 12 buổi
+                  1. Đây là code để hiển thị Thẻ dịch vụ PT 2: "Gói PT 12 buổi" đồng bộ đơn giá MySQL
+                  2. Cách code hoạt động: Sử dụng ScalePressable activeScale={0.97}, khi click chuyển sang /package-detail với loại DICH_VU
                 */}
-                  <TouchableOpacity
+                  <ScalePressable
                     style={[styles.packageCard, { backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF', borderColor: isDarkMode ? '#334155' : '#F1F5F9' }]}
-                    activeOpacity={0.8}
+                    activeOpacity={0.85}
+                    activeScale={0.97}
                     onPress={() => router.push({
                       pathname: '/package-detail',
                       params: {
-                        id: 'pt_12',
-                        name: 'GÓI PT 12 BUỔI',
-                        price: '3.200.000',
+                        id: pkgPt12.id,
+                        name: pkgPt12.name.toUpperCase(),
+                        price: pkgPt12.price,
                         type: 'DICH_VU',
-                        duration: '12 buổi',
+                        duration: pkgPt12.duration,
                       }
                     })}
                   >
@@ -1835,14 +1890,14 @@ export default function HomeScreen() {
                       />
                     </View>
 
-                    {/* Thông tin tên gói dịch vụ PT 12 buổi và giá 3.200.000 */}
+                    {/* Thông tin tên gói dịch vụ PT 12 buổi và đơn giá MySQL */}
                     <View style={styles.packageInfoContainer}>
                       <Text style={[styles.packageNameLabel, { color: isDarkMode ? '#94A3B8' : '#64748B' }]}>
-                        {t('packagePt12Label')}
+                        {currentLang === 'vi' ? pkgPt12.name : t('packagePt12Label')}
                       </Text>
-                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>3.200.000</Text>
+                      <Text style={[styles.packagePriceText, { color: isDarkMode ? '#F8FAFC' : '#0F172A' }]}>{pkgPt12.price}</Text>
                     </View>
-                  </TouchableOpacity>
+                  </ScalePressable>
                 </>
               )}
 
@@ -1979,10 +2034,12 @@ export default function HomeScreen() {
                   size={23}
                   color={activeTab === 'notifications' ? '#0088FF' : (isDarkMode ? '#94A3B8' : '#64748B')}
                 />
-                {/* Badge hình tròn màu đỏ tươi (#EF4444) ở góc trên bên phải quả chuông hiển thị số "11" màu trắng */}
-                <View style={styles.navBadge}>
-                  <Text style={styles.navBadgeText}>11</Text>
-                </View>
+                {/* Badge hình tròn màu đỏ tươi (#EF4444) đếm thông báo chưa đọc thực tế từ MySQL */}
+                {unreadNotificationCount > 0 && (
+                  <View style={styles.navBadge}>
+                    <Text style={styles.navBadgeText}>{unreadNotificationCount}</Text>
+                  </View>
+                )}
               </View>
               <Text style={[styles.navItemText, { color: isDarkMode ? '#94A3B8' : '#64748B' }, activeTab === 'notifications' && styles.navItemTextActive]}>
                 {t('navNotifications')}

@@ -1,3 +1,6 @@
+# // Đây là code để xử lý cấu hình loại trừ file nặng, file tạm và biến môi trường (.gitignore)
+# // Cách code hoạt động: Khai báo các thư mục/định dạng rác (node_modules/, .expo/, dist/, .env, *.log, .DS_Store, Thumbs.db) để Git tự động bỏ qua khi theo dõi và đẩy mã nguồn lên kho lưu trữ.
+
 # Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
 
 # dependencies
@@ -25,15 +28,18 @@ expo-env.d.ts
 .metro-health-check*
 
 # debug
+*.log
 npm-debug.*
 yarn-debug.*
 yarn-error.*
 
 # macOS
 .DS_Store
+Thumbs.db
 *.pem
 
 # local env files
+.env
 .env*.local
 
 # typescript

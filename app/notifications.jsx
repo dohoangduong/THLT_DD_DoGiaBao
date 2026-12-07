@@ -32,73 +32,26 @@ const FONT_BOLD = Platform.select({
   default: 'PlusJakartaSans_700Bold'
 });
 
-// 1. Đây là code để định nghĩa danh sách dữ liệu thông báo cho Tab 1 ("Hệ thống")
-// 2. Cách code hoạt động: Chứa danh sách các thông báo về hợp đồng, nhắc nhở khách hàng, phân nhóm theo ngày tháng chuẩn xác 100%
-const SYSTEM_NOTIFICATIONS_DATA = [{
-  id: 'sys-1',
-  dateGroup: '05-10',
-  time: '18:01',
-  date: '05-10',
-  title: 'Hợp đồng Member tái ký',
-  content: 'Bạn đã mua hợp đồng Member số WTKM-05102026-5092 | gói tập Gói 1 tháng với số tiền: 320.000, còn nợ: 0'
-}, {
-  id: 'sys-2',
-  dateGroup: '03-05',
-  time: '15:44',
-  date: '03-05',
-  title: 'Bạn có hợp đồng khách sắp hết hạn',
-  content: 'Hợp đồng Member số WTDM-06042026-4909 của bạn tại GaysStation chi nhánh Gays Station 56 Dân Chủ Thủ Đức sẽ HẾT HẠN trong 3 ngày tới'
-}, {
-  id: 'sys-3',
-  dateGroup: '27-04',
-  time: '13:46',
-  date: '27-04',
-  title: 'Thông báo có khách lâu ngày không đến',
-  content: 'GaysStation - Khách hàng NGUYỄN NGỌC LIÊN đã lâu ngày không đến, chúng tôi rất nhớ bạn!'
-}, {
-  id: 'sys-4',
-  dateGroup: '20-04',
-  time: '13:15',
-  date: '20-04',
-  title: 'Thông báo có khách lâu ngày không đến',
-  content: 'GaysStation - Khách hàng NGUYỄN NGỌC LIÊN đã lâu ngày không đến, chúng tôi rất nhớ bạn!'
-}];
-
-// 1. Đây là code để định nghĩa danh sách dữ liệu thông báo cho Tab 2 ("Câu lạc bộ/Phòng tập")
-// 2. Cách code hoạt động: Chứa thông báo lịch hoạt động, bảo trì, nghỉ Tết của các chi nhánh Gays Station; các thẻ có hasSeeMore: true mặc định thu gọn 3 dòng (numberOfLines={3}) kèm nút "Xem thêm ⌄", khi bấm sẽ mở rộng toàn bộ nội dung và đổi thành "Thu gọn ^"
-const CLUB_NOTIFICATIONS_DATA = [{
-  id: 'club-1',
-  dateGroup: '04-07',
-  time: '14:08',
-  date: '04-07',
-  title: '[English below] 🚨🚨🚨 THÔNG BÁO LỊCH OFF CHI NHÁNH 45B ĐÔNG HỒ (TÂN BÌNH)',
-  content: 'Gays Station mến gửi đến quý khách hàng lịch OFF tại chi nhánh 45B Đông Hồ như sau:\n+ Thời gian Off: Từ 6h sáng ngày 5/7/2026\n+ Thời gian mở lại: 6h sáng ngày 6/7/2026\n\nQuý hội viên vui lòng sắp xếp lịch tập luyện tại các chi nhánh lân cận.',
-  hasSeeMore: true
-}, {
-  id: 'club-2',
-  dateGroup: '23-04',
-  time: '12:16',
-  date: '23-04',
-  title: 'Đã mở lại các CN Huỳnh Tấn Phát, Kênh Tân Hóa, Đông Hồ, Hiệp Thành 23, Cư Xá Lữ Gia (RE-OPENED)',
-  content: 'Chi nhánh Huỳnh Tấn Phát (Q7), Kênh Tân Hóa (Tân Phú), Đông Hồ (Tân Bình), Hiệp Thành 23 (Q12) đã mở lại, bạn có thể ghé tập luyện. Chi tiết giờ hoạt động xem tại https://diachi.gays.vn. Chi nhánh Quốc Lộ 13, Nguyễn Thị Kiểu và 12 chi nhánh khác đã hoàn tất bảo trì thiết bị và sẵn sàng đón tiếp quý hội viên.',
-  hasSeeMore: true
-}, {
-  id: 'club-3',
-  dateGroup: '08-02',
-  time: '16:52',
-  date: '08-02',
-  title: 'Thông báo nghỉ Tết chi nhánh Kênh Tân Hóa, Tân Phú (branches off for Tet only)',
-  content: 'Chi nhánh Kênh Tân Hóa (Tân Phú) + Trương Quốc Dung (Phú nhuận) + Đông Hưng Thuận (Q12) nghỉ Tết sớm từ 23h59 ngày 7/2/2026, mời hội viên qua chi nhánh Gym gần nhất tập luyện, thời gian mở lại sẽ cập nhật chi tiết tại link: www.tet.gays.vn (Link for Tet Opening branches here). Kính chúc quý hội viên năm mới an khang thịnh vượng!',
-  hasSeeMore: true
-}, {
-  id: 'club-4',
-  dateGroup: '07-02',
-  time: '14:42',
-  date: '07-02',
-  title: 'Thông báo nghỉ Tết sớm chi nhánh Đông Hồ, 123 Ung Văn Khiêm, Nguyễn Thị Kiểu, Quốc Lộ 13 (branches off for Tet only)',
-  content: 'Hiện tại đã nghỉ Tết sớm các CN Đông Hồ, 123 Ung Văn Khiêm, Nguyễn Thị Kiểu, Quốc Lộ 13, thời gian mở lại sẽ cập nhật chi tiết tại link: www.tet.gays.vn (Link for Tet Opening branches here)',
-  hasSeeMore: false
-}];
+// Đây là code để chuẩn hóa chuỗi thời gian thông báo từ MySQL ("DD/MM/YYYY HH:mm") sang định dạng hiển thị nhóm ngày
+// Cách code hoạt động: Tách phần ngày/tháng và giờ:phút, xác định nút "Xem thêm" nếu nội dung vượt quá 105 ký tự
+function formatNotificationItem(n) {
+  const rawTime = String(n.time || '').trim();
+  const match = rawTime.match(/^(\d{2})\/(\d{2})\/\d{4}\s+(\d{2}:\d{2})/);
+  const dateGroup = match ? `${match[1]}-${match[2]}` : (n.dateGroup || 'Mới');
+  const timeStr = match ? match[3] : (n.time || '09:00');
+  const content = String(n.content || '');
+  return {
+    id: n.id,
+    category: n.category === 'club' || n.category === 'promo' ? 'club' : 'system',
+    dateGroup,
+    date: dateGroup,
+    time: timeStr,
+    title: n.title || '',
+    content,
+    isRead: Boolean(n.isRead),
+    hasSeeMore: content.length > 105 || content.includes('\n')
+  };
+}
 export default function NotificationsScreen() {
   // 1. Đây là code để kích hoạt tải phông chữ Plus Jakarta Sans trong React Native
   // 2. Cách code hoạt động: useFonts tải bất đồng bộ các tệp font; khi hoàn tất, biến fontsLoaded sẽ chuyển thành true
@@ -130,7 +83,9 @@ export default function NotificationsScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    markAllNotificationsRead
   } = useApp();
 
   // 1. Đây là code để xác định tab đang kích hoạt (active) trên thanh Bottom Navigation Bar
@@ -168,10 +123,13 @@ export default function NotificationsScreen() {
     }
   };
 
-  // 1. Đây là hàm xử lý khi bấm "Đọc tất cả"
-  // 2. Cách code hoạt động: Đánh dấu tất cả thông báo đã đọc, cập nhật giao diện
+  // 1. Đây là hàm xử lý khi bấm "Đọc tất cả" đồng bộ xuống bảng notifications MySQL
+  // 2. Cách code hoạt động: Đánh dấu tất cả thông báo đã đọc trên giao diện và gọi API cập nhật is_read = 1 trong MySQL
   const handleReadAll = () => {
     setIsAllRead(true);
+    if (markAllNotificationsRead) {
+      markAllNotificationsRead();
+    }
   };
 
   // 1. Đây là hàm xử lý mở rộng / thu gọn nội dung của thẻ thông báo
@@ -183,9 +141,14 @@ export default function NotificationsScreen() {
     }));
   };
 
-  // 1. Đây là code để lọc danh sách thông báo theo tab đang chọn và từ khóa tìm kiếm
-  // 2. Cách code hoạt động: Lấy dữ liệu theo activeNotificationTab, sau đó lọc theo searchKeyword không phân biệt chữ hoa/thường
-  const rawList = activeNotificationTab === 'system' ? SYSTEM_NOTIFICATIONS_DATA : CLUB_NOTIFICATIONS_DATA;
+  // 1. Đây là code để lọc danh sách thông báo thực tế từ MySQL theo tab đang chọn và từ khóa tìm kiếm
+  // 2. Cách code hoạt động: Chuyển đổi danh sách mockDb.notifications theo nhóm Hệ thống / Câu lạc bộ rồi lọc theo searchKeyword không phân biệt chữ hoa/thường
+  const allNotifications = React.useMemo(() => {
+    return (Array.isArray(mockDb?.notifications) ? mockDb.notifications : []).map(formatNotificationItem);
+  }, [mockDb?.notifications]);
+  const rawList = activeNotificationTab === 'system'
+    ? allNotifications.filter(n => n.category === 'system')
+    : allNotifications.filter(n => n.category === 'club');
   const filteredList = rawList.filter(item => {
     if (!searchKeyword.trim()) return true;
     const kw = searchKeyword.toLowerCase().trim();

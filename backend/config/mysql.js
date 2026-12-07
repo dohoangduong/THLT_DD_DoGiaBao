@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const MYSQL_OFFLINE_MESSAGE = 'Không thể kết nối cơ sở dữ liệu MySQL, vui lòng kiểm tra XAMPP.';
+const MYSQL_OFFLINE_MESSAGE = 'Không thể kết nối Cơ sở dữ liệu MySQL trên XAMPP. Vui lòng bật MySQL ở cổng 3306 và thử lại.';
 
 let mysql = null;
 try {
@@ -93,6 +93,15 @@ function hashPasswordDeterministic(plainPassword, accountKey) {
   return `scrypt$${salt}$${derivedKey}`;
 }
 
+// Đây là code để băm mật khẩu với salt ngẫu nhiên 16 byte bằng scrypt khi hội viên tự kích hoạt tài khoản App
+// Cách code hoạt động: Tạo salt ngẫu nhiên từ crypto.randomBytes(16) để đảm bảo mỗi lần đặt mật khẩu đều sinh chuỗi scrypt$<salt>$<hash> duy nhất
+function hashPasswordRandom(plainPassword) {
+  const secret = String(plainPassword === undefined || plainPassword === null ? '' : plainPassword);
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = crypto.scryptSync(secret, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derivedKey}`;
+}
+
 // Đây là code để kiểm tra mật khẩu người dùng nhập vào so với chuỗi hash lưu trong MySQL
 // Cách code hoạt động: Tách salt và hash từ chuỗi scrypt$<salt>$<hash>, tính lại scryptSync và so sánh hằng thời gian bằng crypto.timingSafeEqual
 function verifyPasswordHash(plainPassword, storedHash) {
@@ -124,13 +133,14 @@ function formatMysqlError(error, customConfig) {
     code === 'ENOTFOUND' ||
     code === 'EHOSTUNREACH' ||
     code === 'PROTOCOL_CONNECTION_LOST' ||
-    code === 'ER_BAD_DB_ERROR'
+    code === 'ER_BAD_DB_ERROR' ||
+    code === 'MYSQL_CONNECTION_ERROR'
   ) {
-    return `${MYSQL_OFFLINE_MESSAGE} (Ma loi: ${code}, Dich: ${cfg.host}:${cfg.port}, Chi tiet: ${rawMessage})`;
+    return MYSQL_OFFLINE_MESSAGE;
   }
 
   if (code === 'ER_ACCESS_DENIED_ERROR' || code === 'ER_DBACCESS_DENIED_ERROR') {
-    return `${MYSQL_OFFLINE_MESSAGE} Tai khoan '${cfg.user}' bi tu choi quyen truy cap. (Ma loi: ${code}, Chi tiet: ${rawMessage})`;
+    return MYSQL_OFFLINE_MESSAGE;
   }
 
   if (code === 'ER_NO_REFERENCED_ROW_2' || code === 'ER_NO_REFERENCED_ROW') {
@@ -254,5 +264,6 @@ module.exports = {
   testMysqlConnection,
   formatMysqlError,
   hashPasswordDeterministic,
+  hashPasswordRandom,
   verifyPasswordHash
 };

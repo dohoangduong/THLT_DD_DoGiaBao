@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, SafeAreaView, StatusBar, Platform, Modal, TouchableWithoutFeedback } from "react-native";
 import { useApp } from "../context/AppContext";
+import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans";
 import { router } from "expo-router";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
@@ -33,7 +34,8 @@ export default function RenewalHistoryScreen() {
     isDarkMode,
     colors,
     t,
-    currentLang
+    currentLang,
+    mockDb
   } = useApp();
 
   // 1. Đây là code để nạp phông chữ Plus Jakarta Sans
@@ -385,9 +387,27 @@ export default function RenewalHistoryScreen() {
     setShowDateModal(false);
   };
 
-  // 1. Đây là code để định nghĩa dữ liệu danh sách hợp đồng gia hạn mẫu
-  // 2. Cách code hoạt động: Mỗi hợp đồng chứa loại hợp đồng (member/service), tên gói, mã hợp đồng, giá tiền, ngày mua ('05/10/2026') và ngày hết hạn để phục vụ lọc dữ liệu thực tế
-  const ALL_CONTRACTS = [{
+  // Đây là code để đồng bộ danh sách hợp đồng gia hạn thực tế từ MySQL
+  // Cách code hoạt động: Đọc mockDb.contracts, chuyển đổi về dạng hiển thị cho màn hình Gia hạn hợp đồng và lọc theo loại/nợ/ngày
+  const formatVndDot = val => {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return '320.000';
+    return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+  const dbContracts = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
+  const ALL_CONTRACTS = dbContracts.length > 0 ? dbContracts.map(c => ({
+    id: c.id,
+    type: c.type === 'DICH_VU' ? 'service' : 'member',
+    packageName: String(c.packageName || 'GÓI 1 THÁNG').toUpperCase(),
+    code: c.code || 'WTKM-05102026-5092',
+    price: formatVndDot(c.price),
+    branch: c.branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12',
+    durationLabel: c.type === 'DICH_VU' ? `${c.totalSessions || c.durationDays || 3} buổi` : `${c.durationDays || 31} ngày`,
+    usedLabel: `${c.workedDays ?? 0} ${c.type === 'DICH_VU' ? 'buổi' : 'ngày'}`,
+    purchaseDate: c.startDate || '05/10/2026',
+    expiryDate: c.endDate || '05/11/2026',
+    hasDebt: Number(c.remainingDebt || 0) > 0
+  })) : [{
     id: 'member-1',
     type: 'member',
     packageName: 'GÓI 1 THÁNG',
@@ -448,7 +468,7 @@ export default function RenewalHistoryScreen() {
   const isMember = contractType === 'member';
   return <SafeAreaView style={[styles.safeArea, {
     backgroundColor: isDarkMode ? '#0B1120' : '#F8FAFC'
-  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B1120' : '#FFFFFF'} /><View style={[styles.headerBar, {
+  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={isDarkMode ? '#0B1120' : '#FFFFFF'} /><ScreenTransitionWrapper type="sub"><View style={[styles.headerBar, {
       backgroundColor: isDarkMode ? '#0B1120' : '#FFFFFF',
       borderBottomColor: isDarkMode ? '#1E293B' : '#E2E8F0'
     }]}><TouchableOpacity style={styles.backButton} onPress={() => {
@@ -628,7 +648,7 @@ export default function RenewalHistoryScreen() {
                 }} /><Text style={[styles.contractTypeRowText, {
                   color: !isMember ? '#0088FF' : isDarkMode ? '#F8FAFC' : '#0F172A',
                   fontWeight: !isMember ? '700' : '500'
-                }]}>{t('filterServiceContract')}</Text></TouchableOpacity></View></TouchableWithoutFeedback></View></TouchableWithoutFeedback></Modal></SafeAreaView>;
+                }]}>{t('filterServiceContract')}</Text></TouchableOpacity></View></TouchableWithoutFeedback></View></TouchableWithoutFeedback></Modal></ScreenTransitionWrapper></SafeAreaView>;
 }
 
 // ==========================================

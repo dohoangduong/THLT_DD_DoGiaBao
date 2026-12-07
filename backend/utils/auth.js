@@ -222,7 +222,7 @@ function requireWebAuth(req, res, next) {
 }
 
 // Đây là code để kiểm tra phân quyền truy cập các trang Web Quản trị theo vai trò (RBAC)
-// Cách code hoạt động: Nhân viên trực ca và Quản lý không được truy cập các trang cấu hình gốc bị khóa dựa trên đường dẫn gốc req.originalUrl, điều hướng kèm cờ ?forbidden=1
+// Cách code hoạt động: Cho phép Nhân viên ca trực (TK 1-3) xem danh mục Gói tập & So sánh hạng thẻ, quản lý Hợp đồng/Hội viên/Lớp học/Giao ca nhưng khóa trang Ưu đãi & Chi nhánh; Ban Quản lý (TK 4) mở toàn quyền trừ Chương trình Ưu đãi
 function enforceWebRoleAccess(req, res, next) {
   const user = req.currentUser;
   if (!user) return res.redirect('/project/login');
@@ -233,7 +233,6 @@ function enforceWebRoleAccess(req, res, next) {
 
   if (isStaff) {
     if (
-      path.startsWith('/project/packages') ||
       path.startsWith('/project/vouchers') ||
       path.startsWith('/project/branches')
     ) {
@@ -242,10 +241,7 @@ function enforceWebRoleAccess(req, res, next) {
   }
 
   if (isManager) {
-    if (
-      path.startsWith('/project/packages') ||
-      path.startsWith('/project/vouchers')
-    ) {
+    if (path.startsWith('/project/vouchers')) {
       return res.redirect('/project?forbidden=1');
     }
   }
@@ -319,13 +315,13 @@ function enforceApiRBAC(req, res, next) {
         message: 'Tài khoản của bạn không có quyền thực hiện thao tác này.'
       });
     }
-    if ((method === 'PUT' || method === 'DELETE') && path.startsWith('/contracts/')) {
+    if (method === 'DELETE' && path.startsWith('/contracts/')) {
       return res.status(403).json({
         success: false,
-        message: 'Tài khoản của bạn không có quyền thực hiện thao tác này.'
+        message: 'Chỉ Quản trị viên hệ thống mới có quyền xóa vĩnh viễn hợp đồng!'
       });
     }
-    if (path.startsWith('/packages') || path.startsWith('/vouchers')) {
+    if (path.startsWith('/vouchers')) {
       return res.status(403).json({
         success: false,
         message: 'Tài khoản của bạn không có quyền thực hiện thao tác này.'
@@ -337,11 +333,29 @@ function enforceApiRBAC(req, res, next) {
   }
 
   if (role.startsWith('STAFF_')) {
-    if (method === 'POST' && path === '/users') {
+    if (path === '/packages' || path.startsWith('/packages/')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản nhân viên ca không có quyền thêm, sửa hoặc xóa cấu hình bảng giá gói tập gốc!'
+      });
+    }
+    // Đây là code để chặn tài khoản Nhân viên ca trực (TK 1-3) chỉnh sửa lịch lớp học cộng đồng ở tầng API
+    // Cách code hoạt động: Trả về mã 403 với thông điệp riêng cho /classes hoặc /classes/*, chỉ cho phép xem lịch
+    if (path === '/classes' || path.startsWith('/classes/')) {
+      return res.status(403).json({
+        success: false,
+        message: 'Tài khoản nhân viên ca chỉ có quyền xem lịch lớp, không được phép thay đổi thời khóa biểu.'
+      });
+    }
+    if (method === 'POST' && (path === '/users' || path === '/members')) {
       req.currentUser = user;
       return next();
     }
-    if (method === 'POST' && path === '/contracts') {
+    if (method === 'POST' && (path === '/contracts' || /^\/contracts\/[^/]+\/upgrade$/.test(path))) {
+      req.currentUser = user;
+      return next();
+    }
+    if (method === 'POST' && (path === '/member-addons' || /^\/member-addons\/[^/]+\/use$/.test(path))) {
       req.currentUser = user;
       return next();
     }

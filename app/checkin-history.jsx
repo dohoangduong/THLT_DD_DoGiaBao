@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from "react";
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, SafeAreaView, StatusBar, Platform } from "react-native";
 import { useApp } from "../context/AppContext";
+import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
@@ -81,7 +82,8 @@ export default function CheckinHistoryScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb
   } = useApp();
 
   // 1. Đây là code để nạp phông chữ Plus Jakarta Sans bất đồng bộ
@@ -148,11 +150,23 @@ export default function CheckinHistoryScreen() {
     });
   };
 
-  // 1. Đây là code để lấy danh sách thẻ check-in của tháng đang chọn
-  // 2. Cách code hoạt động: Tra cứu mảng dữ liệu trong CHECKIN_DATABASE theo khóa monthKey; nếu không có dữ liệu trả về mảng rỗng []
+  // Đây là code lấy danh sách check-in vào phòng thực tế từ MySQL theo tháng đang chọn
+  // Cách code hoạt động: Lọc mockDb.checkins (loại trừ dịch vụ PT) theo monthKey; giữ CHECKIN_DATABASE khi đang nạp
   const currentCheckinList = useMemo(() => {
+    const dbCheckins = Array.isArray(mockDb?.checkins) ? mockDb.checkins : [];
+    const memberOnly = dbCheckins.filter(c => !['SERVICE', 'DICH_VU', 'PT'].includes(String(c.type || '').toUpperCase()));
+    if (dbCheckins.length > 0) {
+      return memberOnly.filter(c => String(c.date || c.datetime || '').includes(monthKey)).map(c => ({
+        id: c.id,
+        datetime: c.datetime || `${c.date || ''} ${c.time || ''}`.trim(),
+        branchVi: c.branch || 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12',
+        branchEn: c.branch || 'Gays Station 342 To Ky Tan Chanh Hiep District 12',
+        packageVi: String(c.packageName || 'GÓI 1 THÁNG').toUpperCase(),
+        packageEn: c.packageName || '1 MONTH PACKAGE'
+      }));
+    }
     return CHECKIN_DATABASE[monthKey] || [];
-  }, [monthKey]);
+  }, [mockDb, monthKey]);
 
   // 1. Đây là code để tính tổng số lượt check-in của tháng đang chọn
   // 2. Cách code hoạt động: Lấy độ dài mảng currentCheckinList.length; tự động cập nhật ngay khi người dùng chuyển đổi tháng
@@ -174,7 +188,7 @@ export default function CheckinHistoryScreen() {
   const textTitleColor = isDarkMode ? '#F8FAFC' : '#111827';
   return <SafeAreaView style={[styles.safeArea, {
     backgroundColor: screenBgColor
-  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent /><View style={[styles.fixedHeader, {
+  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent /><ScreenTransitionWrapper type="sub"><View style={[styles.fixedHeader, {
       backgroundColor: screenBgColor
     }]}><TouchableOpacity onPress={handleSafeGoBack} activeOpacity={0.7} hitSlop={{
         top: 14,
@@ -203,7 +217,7 @@ export default function CheckinHistoryScreen() {
             color: textTitleColor
           }]}>{item.datetime}</Text></View><Text style={styles.branchNameText}>{currentLang === 'en' ? item.branchEn : item.branchVi}</Text><Text style={[styles.packageNameText, {
           color: isDarkMode ? '#CBD5E1' : '#1F2937'
-        }]}>{currentLang === 'en' ? item.packageEn : item.packageVi}</Text></View>) : <View style={styles.emptyContainer}><Ionicons name="alert-circle-outline" size={52} color="#C5C8CE" /><Text style={styles.emptyText}>{t('noCheckinYet')}</Text></View>}</ScrollView></SafeAreaView>;
+        }]}>{currentLang === 'en' ? item.packageEn : item.packageVi}</Text></View>) : <View style={styles.emptyContainer}><Ionicons name="alert-circle-outline" size={52} color="#C5C8CE" /><Text style={styles.emptyText}>{t('noCheckinYet')}</Text></View>}</ScrollView></ScreenTransitionWrapper></SafeAreaView>;
 }
 
 // 1. Đây là code StyleSheet định nghĩa toàn bộ giao diện màn hình Lịch sử vào phòng

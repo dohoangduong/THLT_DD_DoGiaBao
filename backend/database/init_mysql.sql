@@ -55,19 +55,24 @@ CREATE TABLE IF NOT EXISTS `staff_accounts` (
   CONSTRAINT `fk_staff_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Đây là code để tạo bảng membership_packages (danh mục gói tập hội viên và gói PT)
--- Cách code hoạt động: Quản lý giá gói DECIMAL(12,2), số ngày hoặc số buổi tập, khung giờ và quyền lợi đi kèm
+-- 3. Đây là code để tạo bảng membership_packages và view packages (danh mục 4 nhóm gói tập, PT, dịch vụ cộng thêm và combo)
+-- Cách code hoạt động: Quản lý phân loại (MEMBERSHIP/PT/ADDON/COMBO), bậc hạng thẻ (tier_level 1-4), đơn vị tính (DAYS/SESSIONS/CREDITS/MIXED), giá DECIMAL(12,2) và cấu trúc quyền lợi perks_json chuẩn
 CREATE TABLE IF NOT EXISTS `membership_packages` (
   `id` VARCHAR(50) NOT NULL,
   `code` VARCHAR(50) NOT NULL,
   `name` VARCHAR(150) NOT NULL,
   `type` ENUM('membership','service') NOT NULL DEFAULT 'membership',
+  `category` VARCHAR(20) NOT NULL DEFAULT 'MEMBERSHIP',
+  `tier_level` TINYINT NOT NULL DEFAULT 0,
+  `unit_type` VARCHAR(20) NOT NULL DEFAULT 'DAYS',
+  `total_credits` INT NOT NULL DEFAULT 0,
   `price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   `duration_days` INT DEFAULT NULL,
   `session_count` INT DEFAULT NULL,
   `duration_text` VARCHAR(100) NOT NULL,
   `time_slot` VARCHAR(100) DEFAULT '00:00 - 23:59',
   `perks` TEXT DEFAULT NULL,
+  `perks_json` TEXT DEFAULT NULL,
   `training_branch_desc` TEXT DEFAULT NULL,
   `is_active` TINYINT(1) NOT NULL DEFAULT 1,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -75,8 +80,11 @@ CREATE TABLE IF NOT EXISTS `membership_packages` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_packages_code` (`code`),
   UNIQUE KEY `uk_packages_name` (`name`),
-  KEY `idx_packages_type_active` (`type`, `is_active`)
+  KEY `idx_packages_type_active` (`type`, `is_active`),
+  KEY `idx_packages_category_tier` (`category`, `tier_level`, `is_active`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE OR REPLACE VIEW `packages` AS SELECT * FROM `membership_packages`;
 
 -- 4. Đây là code để tạo bảng members (hồ sơ hội viên tại 19 chi nhánh)
 -- Cách code hoạt động: Lưu mã hội viên chuẩn hóa, SĐT duy nhất, chỉ số cơ thể, điểm thưởng, mật khẩu hash và liên kết khóa ngoại về chi nhánh
@@ -89,7 +97,7 @@ CREATE TABLE IF NOT EXISTS `members` (
   `role` ENUM('admin','staff','member') NOT NULL DEFAULT 'member',
   `phone_number` VARCHAR(20) NOT NULL,
   `secondary_phone` VARCHAR(20) DEFAULT NULL,
-  `email` VARCHAR(150) NOT NULL,
+  `email` VARCHAR(150) DEFAULT '',
   `gender` ENUM('male','female','other') NOT NULL DEFAULT 'female',
   `birth_date` DATE DEFAULT NULL,
   `birth_date_display` VARCHAR(20) DEFAULT NULL,
@@ -100,7 +108,9 @@ CREATE TABLE IF NOT EXISTS `members` (
   `branch_id` VARCHAR(50) NOT NULL,
   `branch_name` VARCHAR(255) NOT NULL,
   `points` INT NOT NULL DEFAULT 0,
-  `password_hash` VARCHAR(255) NOT NULL,
+  `password_hash` VARCHAR(255) DEFAULT NULL,
+  `has_app_account` TINYINT(1) NOT NULL DEFAULT 0,
+  `app_activated_at` DATETIME DEFAULT NULL,
   `status` ENUM('active','blocked') NOT NULL DEFAULT 'active',
   `joined_date` DATE DEFAULT NULL,
   `joined_date_display` VARCHAR(20) DEFAULT NULL,
@@ -117,8 +127,8 @@ CREATE TABLE IF NOT EXISTS `members` (
   CONSTRAINT `fk_members_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. Đây là code để tạo bảng contracts (hợp đồng tập luyện và theo dõi công nợ)
--- Cách code hoạt động: Lưu giá trị hợp đồng, đã thanh toán, công nợ còn lại dạng DECIMAL(12,2), ngày bắt đầu/hết hạn và khóa ngoại tới members, membership_packages, branches
+-- 5. Đây là code để tạo bảng contracts (hợp đồng tập luyện, truy vết nâng hạng thẻ và theo dõi công nợ)
+-- Cách code hoạt động: Lưu giá trị hợp đồng, đã thanh toán, công nợ, thông tin nâng hạng (parent_contract_id, upgrade_credit_amount, net_payable_amount), hỗ trợ trạng thái ACTIVE/UPGRADED/EXPIRED/CANCELLED/PENDING_PAYMENT
 CREATE TABLE IF NOT EXISTS `contracts` (
   `id` VARCHAR(50) NOT NULL,
   `code` VARCHAR(80) NOT NULL,
@@ -127,6 +137,11 @@ CREATE TABLE IF NOT EXISTS `contracts` (
   `package_id` VARCHAR(50) DEFAULT NULL,
   `package_name` VARCHAR(150) NOT NULL,
   `type` ENUM('membership','service') NOT NULL DEFAULT 'membership',
+  `parent_contract_id` VARCHAR(50) DEFAULT NULL,
+  `upgrade_credit_amount` BIGINT NOT NULL DEFAULT 0,
+  `net_payable_amount` BIGINT NOT NULL DEFAULT 0,
+  `upgraded_at` DATETIME DEFAULT NULL,
+  `upgraded_end_date_display` VARCHAR(20) DEFAULT NULL,
   `branch_id` VARCHAR(50) NOT NULL,
   `branch_code` VARCHAR(20) DEFAULT 'CS01',
   `branch_name` VARCHAR(255) NOT NULL,
@@ -144,12 +159,13 @@ CREATE TABLE IF NOT EXISTS `contracts` (
   `total_sessions` INT DEFAULT NULL,
   `worked_sessions` INT NOT NULL DEFAULT 0,
   `remaining_sessions` INT NOT NULL DEFAULT 0,
-  `status` ENUM('active','expired','pending_payment','cancelled') NOT NULL DEFAULT 'active',
+  `status` VARCHAR(30) NOT NULL DEFAULT 'ACTIVE',
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_contracts_code` (`code`),
   KEY `idx_contracts_member` (`member_id`),
+  KEY `idx_contracts_parent` (`parent_contract_id`),
   KEY `idx_contracts_branch_shift` (`branch_id`, `shift`),
   KEY `idx_contracts_dates` (`start_date`, `end_date`),
   KEY `idx_contracts_status_debt` (`status`, `remaining_debt`),
@@ -371,4 +387,46 @@ CREATE TABLE IF NOT EXISTS `checkins` (
   KEY `idx_checkins_date_branch` (`checkin_date`, `branch_id`),
   CONSTRAINT `fk_checkins_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
   CONSTRAINT `fk_checkins_branch` FOREIGN KEY (`branch_id`) REFERENCES `branches` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. Đây là code để tạo bảng member_addons (dịch vụ & tiện ích cộng thêm của hội viên)
+-- Cách code hoạt động: Lưu dịch vụ mua kèm hoặc mua lẻ theo ngày (DAYS) hoặc lượt (CREDITS), theo dõi used_credits / total_credits và tự chuyển trạng thái USED_UP / EXPIRED
+CREATE TABLE IF NOT EXISTS `member_addons` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `member_id` VARCHAR(50) NOT NULL,
+  `contract_id` VARCHAR(50) DEFAULT NULL,
+  `package_id` VARCHAR(50) DEFAULT NULL,
+  `addon_name` VARCHAR(200) NOT NULL,
+  `branch_code` VARCHAR(20) NOT NULL DEFAULT 'CS01',
+  `unit_type` VARCHAR(20) NOT NULL DEFAULT 'CREDITS',
+  `start_date` DATE NOT NULL,
+  `end_date` DATE NOT NULL,
+  `total_credits` INT NOT NULL DEFAULT 0,
+  `used_credits` INT NOT NULL DEFAULT 0,
+  `price_paid` BIGINT NOT NULL DEFAULT 0,
+  `status` VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_member_addons_member` (`member_id`, `status`),
+  KEY `idx_member_addons_contract` (`contract_id`),
+  CONSTRAINT `fk_member_addons_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_member_addons_contract` FOREIGN KEY (`contract_id`) REFERENCES `contracts` (`id`) ON DELETE SET NULL ON UPDATE CASCADE,
+  CONSTRAINT `fk_member_addons_package` FOREIGN KEY (`package_id`) REFERENCES `membership_packages` (`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 16. Đây là code để tạo bảng addon_usage_logs (nhật ký quét trừ lượt sử dụng dịch vụ cộng thêm tại quầy)
+-- Cách code hoạt động: Ghi nhận mỗi lần khách dùng 1 lượt Whey/BCAA, xông hơi hoặc trị liệu giãn cơ kèm nhân sự phục vụ và chi nhánh thực hiện
+CREATE TABLE IF NOT EXISTS `addon_usage_logs` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `member_addon_id` INT NOT NULL,
+  `member_id` VARCHAR(50) NOT NULL,
+  `branch_code` VARCHAR(20) NOT NULL DEFAULT 'CS01',
+  `used_by_staff` VARCHAR(150) NOT NULL,
+  `note` VARCHAR(255) DEFAULT NULL,
+  `used_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_addon_logs_addon` (`member_addon_id`, `used_at`),
+  KEY `idx_addon_logs_member` (`member_id`, `used_at`),
+  CONSTRAINT `fk_addon_logs_addon` FOREIGN KEY (`member_addon_id`) REFERENCES `member_addons` (`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_addon_logs_member` FOREIGN KEY (`member_id`) REFERENCES `members` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
