@@ -1,5 +1,5 @@
-// Đây là code để hiển thị / xử lý toàn bộ giao diện Quản lý Hợp đồng, Đăng ký Mô-đun kèm Add-on và Nâng hạng Thẻ (/project/contracts)
-// Cách code hoạt động: Kết xuất bảng hợp đồng Clean Light Mode (chấm tròn 6px không dùng badge pastel), hỗ trợ đăng ký 3 bước kèm gói PT/Add-on, mở Modal 2 Tab Nâng hạng thẻ (Khấu trừ giữa kỳ > 5 ngày / Gia hạn cuối kỳ <= 5 ngày) và Trừ lượt Add-on đồng bộ MySQL + Sổ quỹ /project/handover
+// Đây là code để hiển thị / xử lý toàn bộ giao diện Quản lý Hợp đồng, Đăng ký gói kèm dịch vụ và Nâng hạng Thẻ (/project/contracts)
+// Cách code hoạt động: Kết xuất bảng hợp đồng tinh gọn theo chuẩn Clean Light Mode, gộp cột khách hàng kèm SĐT, rút gọn thao tác còn 1 nút chính + 2 icon Sửa/Xóa, hiển thị 1 thanh phân trang duy nhất và Modal nâng hạng 3 dòng số liệu làm tròn nghìn đồng
 
 const { renderLayout } = require('./layout');
 
@@ -40,7 +40,7 @@ function renderContractModals(users = [], packages = [], branches = []) {
     <div id="contractModal" class="modal-overlay" onclick="if(event.target === this) closeContractModal()">
       <div class="modal-card" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
         <div class="modal-header" style="flex-shrink: 0; border-bottom: 1px solid #E2E8F0; background: #FFFFFF;">
-          <h3 id="contractModalTitle" style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Tạo hợp đồng mới kiểu Mô-đun</h3>
+          <h3 id="contractModalTitle" style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Tạo hợp đồng mới</h3>
           <button type="button" class="modal-close-btn" onclick="closeContractModal()">&times;</button>
         </div>
 
@@ -134,9 +134,9 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <!-- Bước 3: Tùy chọn bán kèm PT / Add-on (chỉ hiển thị khi tạo mới) -->
+            <!-- Bước 3: Tùy chọn bán kèm PT / Dịch vụ đi kèm (chỉ hiển thị khi tạo mới) -->
             <div id="modularBundleSection" style="margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; background: #F8FAFC;">
-              <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin-bottom: 8px; text-transform: uppercase;">Bước 3 (Tùy chọn): Tích chọn Gói PT &amp; Dịch vụ Add-on bán kèm</div>
+              <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin-bottom: 8px; text-transform: uppercase;">Bước 3 (Tùy chọn): Tích chọn Gói PT &amp; Dịch vụ đi kèm</div>
               <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;" id="modularAddonChecklist">
                 ${bundleOptionalPackages.map((p) => `
                   <label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; cursor: pointer; font-size: 12.5px;">
@@ -161,24 +161,24 @@ function renderContractModals(users = [], packages = [], branches = []) {
       </div>
     </div>
 
-    <!-- Modal 2 Tab: Nâng hạng thẻ (Upgrade) & Gắn thêm / Trừ lượt Dịch vụ Add-on -->
+    <!-- Modal Nâng hạng thẻ & Dịch vụ đi kèm -->
     <div id="upgradeAddonModal" class="modal-overlay" onclick="if(event.target === this) closeUpgradeAddonModal()">
-      <div class="modal-card" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
+      <div class="modal-card" style="max-width: 720px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
         <div class="modal-header" style="flex-shrink: 0; border-bottom: 1px solid #E2E8F0; background: #FFFFFF;">
           <div>
-            <h3 id="upgradeModalTitle" style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Nâng hạng Thẻ &amp; Dịch vụ Cộng thêm</h3>
+            <h3 id="upgradeModalTitle" style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Nâng hạng &amp; Dịch vụ</h3>
             <div id="upgradeModalSubtitle" style="font-size: 12.5px; color: #64748B; margin-top: 2px;"></div>
           </div>
           <button type="button" class="modal-close-btn" onclick="closeUpgradeAddonModal()">&times;</button>
         </div>
 
-        <!-- Thanh Tab 2 chức năng -->
-        <div style="flex-shrink: 0; display: flex; gap: 6px; padding: 10px 22px 0; border-bottom: 1px solid #E2E8F0; background: #F8FAFC;">
+        <!-- Thanh 2 Tab chuyển đổi Nâng hạng thẻ & Dịch vụ đi kèm -->
+        <div style="flex-shrink: 0; display: flex; gap: 8px; padding: 10px 22px 0; border-bottom: 1px solid #E2E8F0; background: #F8FAFC;">
           <button type="button" id="tabBtnUpgrade" onclick="switchUpgradeModalTab('upgrade')" style="padding: 9px 16px; border: 1px solid #E2E8F0; border-bottom: none; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 700; cursor: pointer; background: #FFFFFF; color: #0088FF;">
-            Tab 1: Nâng cấp Hạng thẻ (Upgrade)
+            Nâng hạng thẻ
           </button>
           <button type="button" id="tabBtnAddon" onclick="switchUpgradeModalTab('addon')" style="padding: 9px 16px; border: 1px solid transparent; border-bottom: none; border-radius: 8px 8px 0 0; font-size: 13px; font-weight: 600; cursor: pointer; background: transparent; color: #475569;">
-            Tab 2: Gắn thêm &amp; Dùng lượt Add-on
+            Dịch vụ đi kèm
           </button>
         </div>
 
@@ -192,17 +192,14 @@ function renderContractModals(users = [], packages = [], branches = []) {
             <span id="upgradeErrorText"></span>
           </div>
 
-          <!-- Nội dung Tab 1: Upgrade -->
           <div id="tabPanelUpgrade"></div>
-
-          <!-- Nội dung Tab 2: Add-on -->
           <div id="tabPanelAddon" style="display: none;"></div>
         </div>
 
         <div class="modal-footer" id="upgradeModalFooter" style="flex-shrink: 0; padding: 12px 22px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn-secondary" onclick="closeUpgradeAddonModal()">Đóng</button>
-          <button type="button" id="btnConfirmUpgradeSubmit" class="btn-primary" onclick="submitContractUpgrade()">Xác nhận Nâng hạng &amp; Thu tiền</button>
-          <button type="button" id="btnConfirmAddonBuySubmit" class="btn-primary" style="display: none;" onclick="submitAdditionalAddons()">Xác nhận Gắn dịch vụ &amp; Thu tiền</button>
+          <button type="button" class="btn-secondary" onclick="closeUpgradeAddonModal()">Hủy</button>
+          <button type="button" id="btnConfirmUpgradeSubmit" class="btn-primary" onclick="submitContractUpgrade()">Xác nhận thanh toán</button>
+          <button type="button" id="btnConfirmAddonBuySubmit" class="btn-primary" style="display: none;" onclick="submitAdditionalAddons()">Xác nhận thanh toán</button>
         </div>
       </div>
     </div>
@@ -210,8 +207,8 @@ function renderContractModals(users = [], packages = [], branches = []) {
 }
 
 // Đây là code để sinh toàn bộ script tương tác phía trình duyệt cho trang Quản lý Hợp đồng (/project/contracts)
-// Cách code hoạt động: Quản lý lọc & phân trang bảng hợp đồng, tính tổng tiền mô-đun 3 bước theo thời gian thực, diễn giải 4 dòng công thức nâng hạng (Kịch bản A > 5 ngày & Kịch bản B <= 5 ngày) và thực thi mua/trừ lượt Add-on đồng bộ MySQL + /project/handover
-function buildContractClientScripts({ contracts = [], packages = [], memberAddons = [], isStaff = false, canEditContract = true, isAdmin = true }) {
+// Cách code hoạt động: Quản lý lọc và phân trang duy nhất trên bảng hợp đồng gọn nhẹ (gộp tên khách + SĐT, 1 nút Nâng hạng / DV + 2 icon Sửa/Xóa), làm tròn tiền khấu trừ về bội số 1.000 đ và trình bày 3 dòng cốt lõi trong modal Nâng hạng & Dịch vụ
+function buildContractClientScripts({ contracts = [], packages = [], memberAddons = [], memberPhones = {}, isStaff = false, canEditContract = true, isAdmin = true }) {
   return `
     <script>
       (function() {
@@ -219,6 +216,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           contracts: ${safeJsonEmbed(contracts)},
           packages: ${safeJsonEmbed(packages)},
           memberAddons: ${safeJsonEmbed(memberAddons)},
+          memberPhones: ${safeJsonEmbed(memberPhones)},
           isStaff: ${isStaff ? 'true' : 'false'},
           canEdit: ${canEditContract ? 'true' : 'false'},
           isAdmin: ${isAdmin ? 'true' : 'false'}
@@ -291,7 +289,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           if (!tbody) return;
 
           const matched = CT_STATE.contracts.filter((c) => {
-            const hay = ((c.code || '') + ' ' + (c.memberName || '') + ' ' + (c.packageName || '') + ' ' + (c.memberId || '')).toLowerCase();
+            const phone = (CT_STATE.memberPhones && CT_STATE.memberPhones[c.memberId]) || '';
+            const hay = ((c.code || '') + ' ' + (c.memberName || '') + ' ' + phone + ' ' + (c.packageName || '') + ' ' + (c.memberId || '')).toLowerCase();
             const matchQ = !query || hay.includes(query);
             const cStatus = String(c.status || 'ACTIVE').toUpperCase();
             const matchSt = stFilter === 'ALL' || cStatus === stFilter;
@@ -312,67 +311,55 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
               const isUpgraded = String(c.status || '').toUpperCase() === 'UPGRADED';
               const isActive = String(c.status || '').toUpperCase() === 'ACTIVE';
               const memberAddons = (CT_STATE.memberAddons || []).filter((a) => a.memberId === c.memberId && a.status === 'ACTIVE');
+              const phone = (CT_STATE.memberPhones && CT_STATE.memberPhones[c.memberId]) || '';
+              const customerMeta = (phone ? phone : c.memberId) + ' · ' + c.code;
 
-              const traceHtml = c.parentContractId
-                ? '<div style="font-size: 11px; color: #0088FF; margin-top: 2px;">Nâng hạng từ HĐ gốc (' + esc(c.parentContractId) + ')</div>'
-                : '';
-
-              const addonSummaryHtml = (memberAddons.length > 0 && c.type === 'membership' && isActive)
-                ? '<div style="font-size: 11.5px; color: #475569; margin-top: 2px;">Dịch vụ kèm: <b>' + memberAddons.length + '</b> Add-on đang mở</div>'
+              const branchShort = String(c.branch || 'Toàn hệ thống').replace(/^Gays Station\s+/i, '');
+              const addonSummary = (memberAddons.length > 0 && c.type === 'membership' && isActive)
+                ? ' · Kèm ' + memberAddons.length + ' dịch vụ'
                 : '';
 
               let timeMeta = '';
               if (isUpgraded) {
-                timeMeta = '<div style="font-size: 11.5px; color: #0088FF; margin-top: 2px;">Nâng hạng ngày ' + esc(c.upgradedEndDate || c.endDate) + '</div>';
+                timeMeta = '<div style="font-size: 11.5px; color: #0088FF; margin-top: 2px;">Đã nâng hạng ngày ' + esc(c.upgradedEndDate || c.endDate) + '</div>';
               } else if (c.type === 'membership' && c.totalDays) {
                 timeMeta = '<div style="font-size: 11.5px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums;">Còn ' + (c.remainingDays ?? 0) + ' / ' + c.totalDays + ' ngày</div>';
               } else if (c.type === 'service' && c.totalSessions) {
                 timeMeta = '<div style="font-size: 11.5px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums;">Còn ' + (c.remainingSessions ?? 0) + ' / ' + c.totalSessions + ' buổi</div>';
               }
 
-              const creditLine = Number(c.upgradeCreditAmount || 0) > 0
-                ? '<div style="font-size: 11px; color: #475569; margin-top: 1px; font-variant-numeric: tabular-nums;">Khấu trừ thẻ cũ: ' + esc(fmtVnd(c.upgradeCreditAmount)) + '</div>'
-                : '';
-
               const debtLine = Number(c.remainingDebt || 0) > 0
-                ? ' &bull; Nợ: <span style="color: #DC2626; font-weight: 700;">' + esc(fmtVnd(c.remainingDebt)) + '</span>'
-                : '';
+                ? '<div style="font-size: 11.5px; color: #DC2626; font-weight: 700; margin-top: 1px;">Còn nợ: ' + esc(fmtVnd(c.remainingDebt)) + '</div>'
+                : '<div style="font-size: 11.5px; color: #475569; margin-top: 1px;">Đã thu: <b style="color: #15803D;">' + esc(fmtVnd(c.paidAmount)) + '</b></div>';
 
-              const upgradeBtn = (isActive && c.type === 'membership')
-                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;upgrade&quot;)" style="background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; color: #0088FF; cursor: pointer; white-space: nowrap;">Nâng hạng / Thêm DV</button>'
-                : '';
-
-              const manageAddonBtn = (isActive && memberAddons.some((a) => a.unitType === 'CREDITS'))
-                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;addon&quot;)" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #0F172A; cursor: pointer; white-space: nowrap;">Trừ lượt DV</button>'
+              const primaryBtn = isActive
+                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;' + (c.type === 'membership' ? 'upgrade' : 'addon') + '&quot;)" style="height: 30px; padding: 0 11px; background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0088FF; cursor: pointer; white-space: nowrap;">Nâng hạng / DV</button>'
                 : '';
 
               const editBtn = CT_STATE.canEdit && !isUpgraded
-                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="openEditContractById(this.getAttribute(&quot;data-cid&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #334155; cursor: pointer;">Sửa</button>'
+                ? '<button type="button" title="Sửa hợp đồng" data-cid="' + esc(c.id) + '" onclick="openEditContractById(this.getAttribute(&quot;data-cid&quot;))" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 7px; color: #334155; cursor: pointer;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>'
                 : '';
 
               const delBtn = CT_STATE.isAdmin
-                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="deleteContractById(this.getAttribute(&quot;data-cid&quot;))" style="background: #FFFFFF; border: 1px solid #FECACA; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #DC2626; cursor: pointer;">Xóa</button>'
+                ? '<button type="button" title="Xóa hợp đồng" data-cid="' + esc(c.id) + '" onclick="deleteContractById(this.getAttribute(&quot;data-cid&quot;))" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #FECACA; border-radius: 7px; color: #DC2626; cursor: pointer;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>'
                 : '';
 
               return '<tr data-id="' + esc(c.id) + '">' +
                 '<td>' +
                   '<div style="font-weight: 700; color: #0F172A; font-size: 13.5px;">' + esc(c.memberName) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums;">' + esc(c.code) + ' &bull; ' + esc(c.memberId) + '</div>' +
-                  traceHtml +
+                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 2px;">' + esc(customerMeta) + '</div>' +
                 '</td>' +
                 '<td>' +
                   '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(c.packageName) + (c.tierLabel ? ' <span style="color: #0088FF; font-weight: 600; font-size: 11.5px;">(' + esc(c.tierLabel) + ')</span>' : '') + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B;">' + esc(c.branch || 'Toàn hệ thống') + '</div>' +
-                  addonSummaryHtml +
+                  '<div style="font-size: 11.5px; color: #64748B; margin-top: 2px; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="' + esc(branchShort + addonSummary) + '">' + esc(branchShort + addonSummary) + '</div>' +
                 '</td>' +
                 '<td style="font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">' +
-                  '<div>' + esc(c.startDate) + ' &rarr; ' + esc(c.endDate) + '</div>' +
+                  '<div>' + esc(c.startDate) + ' - ' + esc(c.endDate) + '</div>' +
                   timeMeta +
                 '</td>' +
                 '<td style="font-variant-numeric: tabular-nums;">' +
                   '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(fmtVnd(c.price)) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #475569;">Đã thu: <b style="color: #15803D;">' + esc(fmtVnd(c.paidAmount)) + '</b>' + debtLine + '</div>' +
-                  creditLine +
+                  debtLine +
                 '</td>' +
                 '<td>' +
                   '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: ' + stInfo.color + '; white-space: nowrap;">' +
@@ -382,8 +369,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
                 '</td>' +
                 '<td style="text-align: right; white-space: nowrap;">' +
                   '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: nowrap;">' +
-                    upgradeBtn + manageAddonBtn + editBtn + delBtn +
-                    (!upgradeBtn && !manageAddonBtn && !editBtn && !delBtn ? '<span style="color:#94A3B8; font-size:12px;">Chỉ xem</span>' : '') +
+                    primaryBtn + editBtn + delBtn +
+                    (!primaryBtn && !editBtn && !delBtn ? '<span style="color:#94A3B8; font-size:12px;">Chỉ xem</span>' : '') +
                   '</div>' +
                 '</td>' +
               '</tr>';
@@ -392,15 +379,17 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
           const pgEl = document.getElementById('contractCustomPagination');
           if (pgEl) {
-            if (matched.length <= perPage) {
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị tất cả <b>' + matched.length + '</b> hợp đồng</div><div></div>';
+            if (matched.length === 0) {
+              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> hợp đồng</div><div></div>';
+            } else if (matched.length <= perPage) {
+              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>1 - ' + matched.length + '</b> trên tổng số <b>' + matched.length + '</b> hợp đồng</div><div></div>';
             } else {
               let btns = '';
               for (let p = 1; p <= totalPages; p++) {
                 const isAct = p === currentPage;
-                btns += '<button type="button" onclick="goContractPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer;">' + p + '</button>';
+                btns += '<button type="button" onclick="goContractPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;">' + p + '</button>';
               }
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên <b>' + matched.length + '</b> hợp đồng</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
+              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên tổng số <b>' + matched.length + '</b> hợp đồng</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
             }
           }
         }
@@ -578,7 +567,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
         function openAddContractModal() {
           hideContractError();
-          document.getElementById('contractModalTitle').innerText = 'Đăng ký Hợp đồng mới kiểu Mô-đun';
+          document.getElementById('contractModalTitle').innerText = 'Tạo hợp đồng mới';
           document.getElementById('contractIdField').value = '';
           document.getElementById('contractCode').value = 'WTKM-' + String(Date.now()).slice(-8);
           document.getElementById('modularBundleSection').style.display = '';
@@ -785,14 +774,14 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const higherPkgs = (CT_STATE.packages || []).filter((p) => p.isActive && p.category === 'MEMBERSHIP' && Number(p.tierLevel || 0) > curTier);
 
           if (c.type === 'service') {
-            container.innerHTML = '<div style="padding: 18px; border: 1px solid #E2E8F0; border-radius: 10px; color: #475569; font-size: 13.5px;">Hợp đồng PT hiện tại không thuộc nhóm Thẻ Hội Viên. Vui lòng chuyển sang <b>Tab 2</b> để gắn thêm dịch vụ Add-on.</div>';
+            container.innerHTML = '<div style="padding: 18px; border: 1px solid #E2E8F0; border-radius: 10px; color: #475569; font-size: 13.5px;">Hợp đồng hiện tại là gói Huấn luyện cá nhân. Vui lòng chuyển sang mục <b>Dịch vụ đi kèm</b> để gắn hoặc trừ lượt dịch vụ.</div>';
             const btnU = document.getElementById('btnConfirmUpgradeSubmit');
             if (btnU) btnU.disabled = true;
             return;
           }
 
           if (higherPkgs.length === 0) {
-            container.innerHTML = '<div style="padding: 18px; border: 1px solid #E2E8F0; border-radius: 10px; color: #0F172A; font-size: 13.5px;">Hội viên đang sở hữu hạng thẻ cao nhất hệ thống (<b>' + esc(c.packageName) + '</b>). Bạn có thể chuyển sang Tab 2 để gắn thêm dịch vụ Add-on.</div>';
+            container.innerHTML = '<div style="padding: 18px; border: 1px solid #E2E8F0; border-radius: 10px; color: #0F172A; font-size: 13.5px;">Hội viên đang sở hữu hạng thẻ cao nhất hệ thống (<b>' + esc(c.packageName) + '</b>). Bạn có thể chuyển sang mục <b>Dịch vụ đi kèm</b>.</div>';
             const btnU = document.getElementById('btnConfirmUpgradeSubmit');
             if (btnU) btnU.disabled = true;
             return;
@@ -803,31 +792,30 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
           const isMidTerm = remainingDays > 5;
           const modeLabel = isMidTerm
-            ? 'Kịch bản A: Nâng hạng giữa kỳ (Còn trên 5 ngày - tự động khấu trừ tỷ lệ ngày còn lại)'
-            : 'Kịch bản B: Gia hạn nâng hạng cuối kỳ (Còn từ 5 ngày trở xuống - không khấu trừ lẻ)';
+            ? 'Nâng hạng giữa kỳ · Tự động khấu trừ tiền ngày còn lại (làm tròn nghìn đồng)'
+            : 'Gia hạn nâng hạng · Gói hiện tại còn từ 5 ngày trở xuống';
 
           container.innerHTML = '' +
             '<div style="border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; background: #F8FAFC; margin-bottom: 14px;">' +
-              '<div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; font-size: 12.5px;">' +
-                '<div><div style="color:#64748B;">Hội viên</div><b style="color:#0F172A;">' + esc(c.memberName) + '</b></div>' +
-                '<div><div style="color:#64748B;">Hạng thẻ hiện tại</div><b style="color:#0088FF;">' + esc(c.packageName) + ' (Cấp ' + curTier + ')</b></div>' +
-                '<div><div style="color:#64748B;">Tiến độ đã dùng</div><b style="font-variant-numeric: tabular-nums;">' + workedDays + ' / ' + totalDays + ' ngày (Còn ' + remainingDays + ' ngày)</b></div>' +
-                '<div><div style="color:#64748B;">Số tiền đã thanh toán</div><b style="font-variant-numeric: tabular-nums;">' + esc(fmtVnd(c.paidAmount || c.price)) + '</b></div>' +
+              '<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; font-size: 12.5px;">' +
+                '<div><div style="color:#64748B;">Hạng thẻ hiện tại</div><b style="color:#0088FF;">' + esc(c.packageName) + '</b></div>' +
+                '<div><div style="color:#64748B;">Thời gian còn lại</div><b style="font-variant-numeric: tabular-nums; color:#0F172A;">' + remainingDays + ' / ' + totalDays + ' ngày</b></div>' +
+                '<div><div style="color:#64748B;">Đã thanh toán</div><b style="font-variant-numeric: tabular-nums; color:#0F172A;">' + esc(fmtVnd(c.paidAmount || c.price)) + '</b></div>' +
               '</div>' +
               '<div style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed #CBD5E1; font-size: 12px; font-weight: 700; color: #0088FF;">' + esc(modeLabel) + '</div>' +
             '</div>' +
 
             '<div class="form-grid-2">' +
               '<div class="form-group">' +
-                '<label class="form-label">Chọn hạng thẻ đích muốn nâng cấp (Cấp cao hơn)<span class="req">*</span></label>' +
+                '<label class="form-label">Chọn gói nâng hạng mới<span class="req">*</span></label>' +
                 '<select id="upgTargetPkgSelect" class="form-select" onchange="recalculateUpgradeBreakdown()">' +
-                  higherPkgs.map((p) => '<option value="' + esc(p.id) + '" data-price="' + Number(p.price || 0) + '" data-days="' + Number(p.durationDays || 30) + '">' + esc(p.name) + ' (Cấp ' + p.tierLevel + ') - ' + esc(fmtVnd(p.price)) + '</option>').join('') +
+                  higherPkgs.map((p) => '<option value="' + esc(p.id) + '" data-price="' + Number(p.price || 0) + '" data-days="' + Number(p.durationDays || 30) + '">' + esc(p.name) + ' - ' + esc(fmtVnd(p.price)) + '</option>').join('') +
                 '</select>' +
               '</div>' +
               '<div class="form-group">' +
-                '<label class="form-label">Phương thức thu phần chênh lệch</label>' +
+                '<label class="form-label">Phương thức thanh toán</label>' +
                 '<select id="upgPaymentMethod" class="form-select">' +
-                  '<option value="Tiền mặt">Tiền mặt (Ghi nhận két tiền mặt)</option>' +
+                  '<option value="Tiền mặt">Tiền mặt tại quầy</option>' +
                   '<option value="Chuyển khoản">Chuyển khoản VietQR / Thẻ</option>' +
                 '</select>' +
               '</div>' +
@@ -835,7 +823,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
             (!isMidTerm ? (
               '<div class="form-group">' +
-                '<label class="form-label">Thời điểm kích hoạt hiệu lực gói mới</label>' +
+                '<label class="form-label">Thời điểm kích hoạt gói mới</label>' +
                 '<select id="upgStartOption" class="form-select">' +
                   '<option value="TODAY">Bắt đầu ngay hôm nay (' + esc(getTodayDateStr()) + ')</option>' +
                   '<option value="AFTER_OLD_END">Nối tiếp sau ngày hết hạn gói cũ (' + esc(c.endDate) + ')</option>' +
@@ -856,34 +844,36 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
           const opt = sel.options[sel.selectedIndex];
           if (!opt) return;
-          const newPrice = Number(opt.getAttribute('data-price') || 0);
+          const rawNewPrice = Number(opt.getAttribute('data-price') || 0);
+          const newPrice = Math.round(rawNewPrice / 1000) * 1000;
           const oldPaid = Number(c.paidAmount || c.price || 0);
           const totalDays = Math.max(1, Number(c.totalDays || 30));
           const remainingDays = Math.max(0, Number(c.remainingDays || 0));
           const isMidTerm = remainingDays > 5;
 
-          const creditAmt = isMidTerm ? Math.round((oldPaid * remainingDays) / totalDays) : 0;
+          const rawCredit = (oldPaid * remainingDays) / totalDays;
+          const creditAmt = isMidTerm ? (Math.round(rawCredit / 1000) * 1000) : 0;
           const netPayable = Math.max(0, newPrice - creditAmt);
+
+          const creditNote = isMidTerm
+            ? 'còn ' + remainingDays + '/' + totalDays + ' ngày'
+            : 'còn ' + remainingDays + ' ngày, không khấu trừ lẻ';
 
           wrap.innerHTML = '' +
             '<div style="border: 1px solid #E2E8F0; border-radius: 10px; overflow: hidden; background: #FFFFFF;">' +
-              '<div style="padding: 9px 14px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; font-size: 12.5px; font-weight: 700; color: #0F172A;">Bảng diễn giải đối soát tiền nâng hạng (4 bước minh bạch)</div>' +
-              '<table style="width: 100%; border-collapse: collapse; font-size: 13px;">' +
+              '<table style="width: 100%; border-collapse: collapse; font-size: 13.5px;">' +
                 '<tbody>' +
                   '<tr>' +
-                    '<td style="padding: 8px 14px; border-bottom: 1px solid #F1F5F9; color: #334155;">(1) Giá niêm yết hạng thẻ mới (' + esc(opt.text.split(' - ')[0]) + ')</td>' +
-                    '<td style="padding: 8px 14px; border-bottom: 1px solid #F1F5F9; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums;">' + esc(fmtVnd(newPrice)) + '</td>' +
+                    '<td style="padding: 11px 16px; border-bottom: 1px solid #E2E8F0; color: #334155; font-weight: 500;">Giá gói mới</td>' +
+                    '<td style="padding: 11px 16px; border-bottom: 1px solid #E2E8F0; text-align: right; font-weight: 700; color: #0F172A; font-variant-numeric: tabular-nums;">' + esc(fmtVnd(newPrice)) + '</td>' +
                   '</tr>' +
                   '<tr>' +
-                    '<td style="padding: 8px 14px; border-bottom: 1px solid #F1F5F9; color: #334155;">' + (isMidTerm ? '(2) Giá trị quy đổi còn lại khấu trừ = Làm tròn (' + esc(fmtVnd(oldPaid)) + ' × ' + remainingDays + ' / ' + totalDays + ' ngày)' : '(2) Khấu trừ thẻ cũ (Chế độ Gia hạn nâng hạng cuối kỳ <= 5 ngày)') + '</td>' +
-                    '<td style="padding: 8px 14px; border-bottom: 1px solid #F1F5F9; text-align: right; font-weight: 700; color: #15803D; font-variant-numeric: tabular-nums;">- ' + esc(fmtVnd(creditAmt)) + '</td>' +
+                    '<td style="padding: 11px 16px; border-bottom: 1px solid #E2E8F0; color: #334155; font-weight: 500;">Khấu trừ gói cũ <span style="font-size: 12px; color: #64748B;">(' + esc(creditNote) + ')</span></td>' +
+                    '<td style="padding: 11px 16px; border-bottom: 1px solid #E2E8F0; text-align: right; font-weight: 700; color: #15803D; font-variant-numeric: tabular-nums;">- ' + esc(fmtVnd(creditAmt)) + '</td>' +
                   '</tr>' +
                   '<tr style="background: #EBF5FF;">' +
-                    '<td style="padding: 10px 14px; border-bottom: 1px solid #BAE6FD; font-weight: 700; color: #0F172A;">(3) Số tiền chênh lệch khách cần đóng bù (1 - 2)</td>' +
-                    '<td style="padding: 10px 14px; border-bottom: 1px solid #BAE6FD; text-align: right; font-size: 16px; font-weight: 800; color: #0088FF; font-variant-numeric: tabular-nums;">' + esc(fmtVnd(netPayable)) + '</td>' +
-                  '</tr>' +
-                  '<tr>' +
-                    '<td colspan="2" style="padding: 8px 14px; font-size: 12px; color: #475569;">(4) Sổ quỹ /project/handover chỉ ghi nhận thêm đúng <b>' + esc(fmtVnd(netPayable)) + '</b>; hợp đồng cũ <b>' + esc(c.code) + '</b> giữ nguyên lịch sử và chuyển sang trạng thái <b>Đã nâng hạng (UPGRADED)</b>.</td>' +
+                    '<td style="padding: 13px 16px; font-weight: 800; color: #0F172A;">Khách cần đóng thêm</td>' +
+                    '<td style="padding: 13px 16px; text-align: right; font-size: 17px; font-weight: 800; color: #0088FF; font-variant-numeric: tabular-nums;">' + esc(fmtVnd(netPayable)) + '</td>' +
                   '</tr>' +
                 '</tbody>' +
               '</table>' +
@@ -899,7 +889,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const addonPackages = (CT_STATE.packages || []).filter((p) => p.isActive && p.category === 'ADDON');
 
           const existingRowsHtml = memberAddons.length === 0
-            ? '<div style="padding: 12px 14px; border: 1px dashed #CBD5E1; border-radius: 8px; color: #64748B; font-size: 12.5px;">Hội viên chưa đăng ký dịch vụ Add-on nào.</div>'
+            ? '<div style="padding: 12px 14px; border: 1px dashed #CBD5E1; border-radius: 8px; color: #64748B; font-size: 12.5px;">Hội viên chưa đăng ký dịch vụ đi kèm nào.</div>'
             : memberAddons.map((ad) => {
                 const isCredits = ad.unitType === 'CREDITS';
                 const rem = isCredits ? Math.max(0, Number(ad.totalCredits) - Number(ad.usedCredits)) : 0;
@@ -908,7 +898,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
                 return '<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid #E2E8F0; border-radius: 8px; background: #FFFFFF; margin-bottom: 8px;">' +
                   '<div>' +
                     '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(ad.addonName) + '</div>' +
-                    '<div style="font-size: 12px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums;">' + esc(statusTxt) + ' &bull; HSD: ' + esc(ad.endDate) + '</div>' +
+                    '<div style="font-size: 12px; color: #475569; margin-top: 2px; font-variant-numeric: tabular-nums;">' + esc(statusTxt) + ' · HSD: ' + esc(ad.endDate) + '</div>' +
                   '</div>' +
                   (isCredits
                     ? '<button type="button" data-addon-id="' + ad.id + '" onclick="useOneCreditInModal(this.getAttribute(&quot;data-addon-id&quot;))" ' + (canUse ? '' : 'disabled') + ' style="padding: 6px 12px; border-radius: 7px; border: 1px solid ' + (canUse ? '#0088FF' : '#E2E8F0') + '; background: ' + (canUse ? '#0088FF' : '#F8FAFC') + '; color: ' + (canUse ? '#FFFFFF' : '#94A3B8') + '; font-size: 12px; font-weight: 700; cursor: ' + (canUse ? 'pointer' : 'not-allowed') + '; white-space: nowrap;">' + (canUse ? 'Dùng 1 lượt' : 'Đã hết lượt') + '</button>'
@@ -918,11 +908,11 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
           container.innerHTML = '' +
             '<div style="margin-bottom: 16px;">' +
-              '<div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-bottom: 8px;">Dịch vụ Cộng thêm đang có của ' + esc(c.memberName) + '</div>' +
+              '<div style="font-size: 13px; font-weight: 700; color: #0F172A; margin-bottom: 8px;">Dịch vụ đi kèm đang sử dụng của ' + esc(c.memberName) + '</div>' +
               '<div id="modalMemberAddonsList">' + existingRowsHtml + '</div>' +
             '</div>' +
             '<div style="border-top: 1px solid #E2E8F0; padding-top: 14px;">' +
-              '<div style="font-size: 13px; font-weight: 700; color: #0088FF; margin-bottom: 8px;">Mua gắn thêm Dịch vụ Cộng thêm mới</div>' +
+              '<div style="font-size: 13px; font-weight: 700; color: #0088FF; margin-bottom: 8px;">Đăng ký thêm dịch vụ đi kèm mới</div>' +
               '<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px;">' +
                 addonPackages.map((p) => '' +
                   '<label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; cursor: pointer; font-size: 12.5px;">' +
@@ -935,7 +925,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
                 '<div class="form-group" style="margin-bottom: 0;">' +
                   '<label class="form-label">Hình thức thanh toán</label>' +
                   '<select id="tabAddonPayMethod" class="form-select">' +
-                    '<option value="Tiền mặt">Tiền mặt (Két tiền mặt)</option>' +
+                    '<option value="Tiền mặt">Tiền mặt tại quầy</option>' +
                     '<option value="Chuyển khoản">Chuyển khoản VietQR</option>' +
                   '</select>' +
                 '</div>' +
@@ -1015,7 +1005,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           hideUpgradeError();
           const ids = Array.from(document.querySelectorAll('.tab-addon-chk:checked')).map((el) => el.value);
           if (ids.length === 0) {
-            showUpgradeError('Vui lòng tích chọn ít nhất 1 dịch vụ Add-on cần mua thêm!');
+            showUpgradeError('Vui lòng chọn ít nhất 1 dịch vụ đi kèm.');
             return;
           }
           try {
@@ -1086,17 +1076,22 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 }
 
 // Đây là code để kết xuất giao diện Quản lý Hợp đồng & Công nợ (/project/contracts) vào Master Layout
-// Cách code hoạt động: Hiển thị bảng hợp đồng Clean Light Mode không badge pastel, cung cấp nút Đăng ký mô-đun kèm Add-on và nút Nâng hạng / Thêm DV cho nhân sự tư vấn & quản lý
+// Cách code hoạt động: Truyền danh sách hợp đồng, số điện thoại hội viên và gói tập vào bảng tinh gọn có 1 thanh phân trang duy nhất, nút Nâng hạng / DV và Modal Nâng hạng 3 dòng làm tròn nghìn đồng
 function renderContractPage(contracts = [], users = [], packages = [], branches = [], currentUser = null, memberAddons = []) {
   const userRole = (currentUser && currentUser.role) || 'SUPER_ADMIN';
   const isStaff = userRole.startsWith('STAFF_');
   const isManager = userRole === 'BRANCH_MANAGER';
   const isAdmin = userRole === 'SUPER_ADMIN';
   const canEditContract = isAdmin || isManager;
+  const memberPhones = {};
+  (users || []).forEach((u) => {
+    if (u && u.id) memberPhones[u.id] = u.phoneNumber || '';
+  });
 
   const content = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
+      #contractTable td { padding: 13px 16px; vertical-align: middle; }
     </style>
 
     <div class="data-panel" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;">
@@ -1134,11 +1129,11 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
       </div>
 
       <div class="table-container">
-        <table class="data-table" id="contractTable">
+        <table class="data-table" id="contractTable" data-custom-pagination="true">
           <thead>
             <tr>
-              <th>Hội viên &amp; Mã HĐ</th>
-              <th>Gói tập &amp; Chi nhánh</th>
+              <th>Khách hàng</th>
+              <th>Gói đăng ký</th>
               <th>Thời hạn hiệu lực</th>
               <th>Tổng tiền &amp; Công nợ</th>
               <th>Trạng thái</th>
@@ -1157,10 +1152,10 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
     title: 'Quản lý Hợp đồng & Công nợ',
     activeNav: 'contracts',
     breadcrumb: 'Hợp đồng & Nâng hạng',
-    subtitle: 'Đăng ký hợp đồng kèm dịch vụ Add-on, nâng cấp hạng thẻ minh bạch và đồng bộ sổ quỹ theo ca',
+    subtitle: 'Đăng ký hợp đồng kèm dịch vụ đi kèm, nâng cấp hạng thẻ minh bạch và đồng bộ sổ quỹ theo ca',
     content,
     modals: renderContractModals(users, packages, branches),
-    scripts: buildContractClientScripts({ contracts, packages, memberAddons, isStaff, canEditContract, isAdmin }),
+    scripts: buildContractClientScripts({ contracts, packages, memberAddons, memberPhones, isStaff, canEditContract, isAdmin }),
     currentUser
   });
 }
