@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, TouchableOpacity, ScrollView, SafeAreaView, Sta
 import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans";
 import { useApp } from "../context/AppContext";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 // 1. Đây là code để nạp hook useApp kết nối trạng thái Giao diện (Sáng/Tối) và Ngôn ngữ (VI/EN) từ AppContext
 // 2. Cách code hoạt động: Cho phép truy cập isDarkMode, currentLang, colors và hàm dịch t() đồng bộ với toàn hệ thống ứng dụng
@@ -61,8 +61,41 @@ export default function ContractDetailScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    userProfile
   } = useApp();
+  const params = useLocalSearchParams();
+
+  // Đây là code để lấy thông tin hợp đồng và hội viên trực tiếp từ MySQL theo mã hoặc ID truyền vào
+  // Cách code hoạt động: Tìm kiếm hợp đồng khớp params.id hoặc params.code trong mockDb.contracts; định dạng lại đơn giá dấu chấm
+  const formatPriceDot = val => {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return '320.000';
+    return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+  const contractsList = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
+  const activeContract = contractsList.find(c => (params?.id && String(c.id) === String(params.id)) || (params?.code && c.code === params.code)) || contractsList[0] || {};
+  const memberCode = userProfile?.memberCode || 'WTDCC00197642';
+  const memberFullName = (userProfile?.name || 'NGUYỄN NGỌC LIÊN').toUpperCase();
+  const memberPhone = userProfile?.phone || '0355670212';
+  const contractCode = activeContract.code || 'WTKM-05102026-5092';
+  const isPtContract = activeContract.type === 'DICH_VU';
+  const packageNameDisplay = currentLang === 'en'
+    ? (String(activeContract.packageName || '').toLowerCase().includes('1 tháng') ? '1 Month Package' : (activeContract.packageName || '1 Month Package'))
+    : (activeContract.packageName || 'Gói 1 tháng');
+  const branchDisplay = activeContract.branch || (currentLang === 'en' ? 'Gays Station 342 To Ky Tan Chanh Hiep District 12' : 'Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12');
+  const unitPriceText = formatPriceDot(activeContract.price);
+  const totalAmountText = formatPriceDot(activeContract.totalAmount ?? activeContract.price);
+  const durationLabel = isPtContract
+    ? `${activeContract.totalSessions || activeContract.durationDays || 3} ${currentLang === 'en' ? 'sessions' : 'buổi'}`
+    : `${activeContract.durationDays || 31} ${currentLang === 'en' ? 'days' : 'ngày'}`;
+  const startDateText = activeContract.startDate || '05/10/2026';
+  const endDateText = activeContract.endDate || '05/11/2026';
+  const workedDaysVal = activeContract.workedDays ?? (isPtContract ? 1 : 8);
+  const remainingDaysVal = activeContract.remainingDays ?? (isPtContract ? 2 : 11);
+  const workedText = `${workedDaysVal} ${currentLang === 'en' ? (isPtContract ? 'sessions' : 'days') : (isPtContract ? 'buổi' : 'ngày')}`;
+  const remainingText = `${remainingDaysVal} ${currentLang === 'en' ? (isPtContract ? 'sessions' : 'days') : (isPtContract ? 'buổi' : 'ngày')}`;
 
   // 1. Đây là code để quản lý trạng thái ẩn/hiện Modal xem bản điều khoản hợp đồng điện tử
   // 2. Cách code hoạt động: Khi người dùng bấm vào nút 'Xem hợp đồng' (View Contract), state showContractModal sẽ chuyển sang true để mở hộp thoại pop-up
@@ -120,15 +153,15 @@ export default function ContractDetailScreen() {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Member ID' : 'Mã hội viên'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>WTDC000197642</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{memberCode}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Full Name' : 'Họ và tên'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>NGUYỄN NGỌC LIÊN</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{memberFullName}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Phone Number' : 'Số điện thoại'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>0355670212</Text></View></View><View style={[styles.cardContainer, styles.cardSpacingTop, {
+            }]}>{memberPhone}</Text></View></View><View style={[styles.cardContainer, styles.cardSpacingTop, {
           backgroundColor: cardBgColor,
           borderColor: cardBorderColor
         }]}><View style={styles.cardHeaderRow}><Ionicons name="document-text-outline" size={22} color="#0088FF" style={styles.cardHeaderIcon} /><Text style={[styles.cardHeaderTitle, {
@@ -144,33 +177,33 @@ export default function ContractDetailScreen() {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Contract Code' : 'Mã hợp đồng'}</Text><Text style={[styles.infoValue, {
               color: greenHighlightColor
-            }]}>WTKM-05102026-5092</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{contractCode}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Package' : 'Gói tập'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>{currentLang === 'en' ? '1 Month Package' : 'Gói 1 tháng'}</Text></View><View style={styles.infoRowAddress}><Text style={[styles.infoLabel, {
+            }]}>{packageNameDisplay}</Text></View><View style={styles.infoRowAddress}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Training Branch' : 'Chi nhánh tập luyện'}</Text><Text style={[styles.infoValueAddress, {
               color: greenHighlightColor
-            }]} numberOfLines={2}>{currentLang === 'en' ? 'Gays Station 342 To Ky Tan\nChanh Hiep District 12' : 'Gays Station 342 Tô Ký Tân\nChánh Hiệp Quận 12'}</Text></View><View style={styles.infoRowAddress}><Text style={[styles.infoLabel, {
+            }]} numberOfLines={2}>{branchDisplay}</Text></View><View style={styles.infoRowAddress}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Purchase Branch' : 'Chi nhánh mua gói'}</Text><Text style={[styles.infoValueAddress, {
               color: greenHighlightColor
-            }]} numberOfLines={2}>{currentLang === 'en' ? 'Gays Station 342 To Ky Tan\nChanh Hiep District 12' : 'Gays Station 342 Tô Ký Tân\nChánh Hiệp Quận 12'}</Text></View><View style={[styles.dividerLine, {
+            }]} numberOfLines={2}>{branchDisplay}</Text></View><View style={[styles.dividerLine, {
             backgroundColor: dividerBgColor
           }]} /><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Unit Price' : 'Đơn giá'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>320.000</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{unitPriceText}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Days/Sessions' : 'Số ngày/buổi'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>{currentLang === 'en' ? '31 days' : '31 ngày'}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{durationLabel}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Total Amount' : 'Tổng tiền'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>320.000</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{totalAmountText}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Status' : 'Trạng thái'}</Text><Text style={[styles.infoValue, {
               color: greenHighlightColor
@@ -178,23 +211,23 @@ export default function ContractDetailScreen() {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Activated At' : 'Kích hoạt lúc'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>05/10/2026</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{startDateText}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Start Date' : 'Ngày bắt đầu'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>05/10/2026</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{startDateText}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Expiry Date' : 'Ngày hết hạn'}</Text><Text style={[styles.infoValue, {
               color: greenHighlightColor
-            }]}>05/11/2026</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{endDateText}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Worked Out' : 'Đã tập'}</Text><Text style={[styles.infoValue, {
               color: textTitleColor
-            }]}>{currentLang === 'en' ? '8 days' : '8 ngày'}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
+            }]}>{workedText}</Text></View><View style={styles.infoRow}><Text style={[styles.infoLabel, {
               color: labelColor
             }]}>{currentLang === 'en' ? 'Remaining Days' : 'Số ngày còn lại'}</Text><Text style={[styles.infoValue, {
               color: greenHighlightColor
-            }]}>{currentLang === 'en' ? '11 days' : '11 ngày'}</Text></View></View></ScrollView><Modal visible={showContractModal} transparent animationType="fade" onRequestClose={() => setShowContractModal(false)}><View style={styles.modalOverlay}><View style={[styles.modalCard, {
+            }]}>{remainingText}</Text></View></View></ScrollView><Modal visible={showContractModal} transparent animationType="fade" onRequestClose={() => setShowContractModal(false)}><View style={styles.modalOverlay}><View style={[styles.modalCard, {
             backgroundColor: cardBgColor,
             borderColor: cardBorderColor
           }]}><View style={styles.modalHeaderRow}><View style={styles.modalTitleGroup}><Ionicons name="shield-checkmark-outline" size={22} color="#0088FF" style={{
@@ -208,11 +241,11 @@ export default function ContractDetailScreen() {
                 right: 10
               }}><Ionicons name="close" size={22} color={labelColor} /></TouchableOpacity></View><ScrollView style={styles.modalBodyScroll} showsVerticalScrollIndicator={false}><Text style={[styles.modalContractCodeText, {
                 color: greenHighlightColor
-              }]}>{currentLang === 'en' ? 'Contract Code: WTKM-05102026-5092' : 'Số HĐ: WTKM-05102026-5092'}</Text><Text style={[styles.modalParagraph, {
+              }]}>{currentLang === 'en' ? `Contract Code: ${contractCode}` : `Số HĐ: ${contractCode}`}</Text><Text style={[styles.modalParagraph, {
                 color: textTitleColor
-              }]}>{currentLang === 'en' ? '1. Parties: Gays Station Fitness Center and Member NGUYEN NGOC LIEN (ID: WTDC000197642).' : '1. Các bên ký kết: Trung tâm Thể hình Gays Station và Hội viên NGUYỄN NGỌC LIÊN (Mã: WTDC000197642).'}</Text><Text style={[styles.modalParagraph, {
+              }]}>{currentLang === 'en' ? `1. Parties: Gays Station Fitness Center and Member ${memberFullName} (ID: ${memberCode}).` : `1. Các bên ký kết: Trung tâm Thể hình Gays Station và Hội viên ${memberFullName} (Mã: ${memberCode}).`}</Text><Text style={[styles.modalParagraph, {
                 color: textTitleColor
-              }]}>{currentLang === 'en' ? '2. Service Package: 1 Month Package (31 days). Valid from 05/10/2026 to 05/11/2026 at branch Gays Station 342 To Ky Tan Chanh Hiep District 12.' : '2. Gói dịch vụ: Gói 1 tháng (31 ngày). Thời hạn sử dụng từ ngày 05/10/2026 đến hết ngày 05/11/2026 tại chi nhánh Gays Station 342 Tô Ký Tân Chánh Hiệp Quận 12.'}</Text><Text style={[styles.modalParagraph, {
+              }]}>{currentLang === 'en' ? `2. Service Package: ${packageNameDisplay} (${durationLabel}). Valid from ${startDateText} to ${endDateText} at branch ${branchDisplay}.` : `2. Gói dịch vụ: ${packageNameDisplay} (${durationLabel}). Thời hạn sử dụng từ ngày ${startDateText} đến hết ngày ${endDateText} tại chi nhánh ${branchDisplay}.`}</Text><Text style={[styles.modalParagraph, {
                 color: textTitleColor
               }]}>{currentLang === 'en' ? '3. Member Rights & Responsibilities: Member is entitled to full gym amenities, locker facilities and coaching guidance during operating hours. Members agree to follow safety rules and club etiquette.' : '3. Quyền và nghĩa vụ: Hội viên được sử dụng toàn bộ trang thiết bị tập luyện, tủ đồ cá nhân và nhận sự hướng dẫn từ ban huấn luyện trong khung giờ mở cửa. Hội viên cam kết tuân thủ nội quy an toàn và văn hóa phòng tập.'}</Text><Text style={[styles.modalParagraph, {
                 color: textTitleColor

@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { StyleSheet, Text, View, TouchableOpacity, TouchableWithoutFeedback, ScrollView, TextInput, Image, Dimensions, Platform, StatusBar, Animated, Modal } from "react-native";
 import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
+import ScalePressable from "../components/ScalePressable";
 import { useApp } from "../context/AppContext";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold } from "@expo-google-fonts/plus-jakarta-sans";
 import { router } from "expo-router";
@@ -224,8 +225,81 @@ export default function SearchScreen() {
     colors,
     t,
     selectedBranch,
-    setSelectedBranch
+    setSelectedBranch,
+    mockDb
   } = useApp();
+
+  // Đây là code để hợp nhất danh mục gói tập và chi nhánh từ MySQL vào màn hình Tìm kiếm
+  // Cách code hoạt động: Đồng bộ đơn giá và tên gói mới nhất từ mockDb.packages vào MEMBER_PACKAGES / SERVICE_PACKAGES
+  const formatPriceDot = val => {
+    const num = Number(val);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  };
+  const liveMemberPackages = useMemo(() => {
+    const dbPkgs = Array.isArray(mockDb?.packages) ? mockDb.packages : [];
+    const baseMatched = MEMBER_PACKAGES.map(pkg => {
+      const match = dbPkgs.find(d => String(d.id) === String(pkg.id) || (pkg.id === 'month_1' && String(d.id) === 'pkg-1') || (pkg.id === 'month_3_plus_1' && String(d.id) === 'pkg-2') || String(d.name || '').trim().toLowerCase() === pkg.name.toLowerCase());
+      const livePrice = formatPriceDot(match?.price) || pkg.price;
+      return {
+        ...pkg,
+        id: match?.id || pkg.id,
+        name: match?.name || pkg.name,
+        paramName: String(match?.name || pkg.paramName).toUpperCase(),
+        price: livePrice,
+        duration: match?.durationDays ? `${Math.round(match.durationDays / 30) || 1} tháng` : pkg.duration,
+        searchKeywords: [...pkg.searchKeywords, livePrice, livePrice.replace(/\./g, '')]
+      };
+    });
+    const extraPkgs = dbPkgs.filter(d => d.type === 'HOI_VIEN' && !baseMatched.some(b => String(b.id) === String(d.id))).map(d => {
+      const pStr = formatPriceDot(d.price) || '320.000';
+      return {
+        id: d.id,
+        name: d.name,
+        displayNameEn: d.name,
+        paramName: String(d.name || '').toUpperCase(),
+        price: pStr,
+        type: 'HOI_VIEN',
+        duration: d.durationDays ? `${d.durationDays} ngày` : '1 tháng',
+        searchKeywords: [d.name, pStr, pStr.replace(/\./g, '')]
+      };
+    });
+    return [...baseMatched, ...extraPkgs];
+  }, [mockDb]);
+  const liveServicePackages = useMemo(() => {
+    const dbPkgs = Array.isArray(mockDb?.packages) ? mockDb.packages : [];
+    const baseMatched = SERVICE_PACKAGES.map(pkg => {
+      const match = dbPkgs.find(d => String(d.id) === String(pkg.id) || (pkg.id === 'pt_3' && String(d.id) === 'pkg-3') || (pkg.id === 'pt_12' && String(d.id) === 'pkg-4') || String(d.name || '').trim().toLowerCase() === pkg.name.toLowerCase());
+      const livePrice = formatPriceDot(match?.price) || pkg.price;
+      return {
+        ...pkg,
+        id: match?.id || pkg.id,
+        name: match?.name || pkg.name,
+        paramName: String(match?.name || pkg.paramName).toUpperCase(),
+        price: livePrice,
+        duration: match?.sessions ? `${match.sessions} buổi` : pkg.duration,
+        searchKeywords: [...pkg.searchKeywords, livePrice, livePrice.replace(/\./g, '')]
+      };
+    });
+    const extraPkgs = dbPkgs.filter(d => d.type === 'DICH_VU' && !baseMatched.some(b => String(b.id) === String(d.id))).map(d => {
+      const pStr = formatPriceDot(d.price) || '900.000';
+      return {
+        id: d.id,
+        name: d.name,
+        displayNameEn: d.name,
+        paramName: String(d.name || '').toUpperCase(),
+        price: pStr,
+        type: 'DICH_VU',
+        duration: d.sessions ? `${d.sessions} buổi` : '3 buổi',
+        searchKeywords: [d.name, pStr, pStr.replace(/\./g, '')]
+      };
+    });
+    return [...baseMatched, ...extraPkgs];
+  }, [mockDb]);
+  const liveBranchesData = useMemo(() => {
+    const dbBranches = Array.isArray(mockDb?.branches) ? mockDb.branches : [];
+    return dbBranches.length > 0 ? dbBranches : BRANCHES_DATA;
+  }, [mockDb]);
 
   // 1. Đây là code để tải các biến thể phông chữ Plus Jakarta Sans
   // 2. Cách code hoạt động: Sử dụng hook useFonts từ thư viện Expo Google Fonts
@@ -597,41 +671,39 @@ export default function SearchScreen() {
   // 2. Cách code hoạt động: Áp dụng hàm checkPackageMatch kiểm tra tên gói, giá tiền và từ khóa có dấu/không dấu
   const filteredMemberPackages = useMemo(() => {
     const q = searchQuery.trim();
-    if (!q) return MEMBER_PACKAGES;
-    return MEMBER_PACKAGES.filter(pkg => checkPackageMatch(pkg, q));
-  }, [searchQuery]);
+    if (!q) return liveMemberPackages;
+    return liveMemberPackages.filter(pkg => checkPackageMatch(pkg, q));
+  }, [searchQuery, liveMemberPackages]);
 
   // 1. Đây là code để lọc danh sách gói dịch vụ PT theo từ khóa tìm kiếm (Real-time Filter)
-  // 2. Cách code hoạt động: Áp dụng hàm checkPackageMatch kiểm tra gói PT 3 buổi, PT 12 buổi theo tên gói, giá tiền
+  // 2. Cách code hoạt động: Áp dụng hàm checkPackageMatch kiểm tra gói PT đồng bộ từ MySQL
   const filteredServicePackages = useMemo(() => {
     const q = searchQuery.trim();
-    if (!q) return SERVICE_PACKAGES;
-    return SERVICE_PACKAGES.filter(pkg => checkPackageMatch(pkg, q));
-  }, [searchQuery]);
+    if (!q) return liveServicePackages;
+    return liveServicePackages.filter(pkg => checkPackageMatch(pkg, q));
+  }, [searchQuery, liveServicePackages]);
 
   // 1. Đây là code tự động chuyển đổi Tab thông minh khi từ khóa chỉ khớp với gói của Tab bên kia
-  // 2. Cách code hoạt động:
-  //    - Đang ở 'HOI_VIEN' mà gõ từ khóa khớp 'DICH_VU' (như 'PT', '3 buổi', '12', '900') -> tự động đổi sang tab 'DICH_VU';
-  //    - Đang ở 'DICH_VU' mà gõ từ khóa khớp 'HOI_VIEN' (như '1 tháng', '320') -> tự động đổi về tab 'HOI_VIEN'.
+  // 2. Cách code hoạt động: Tự động chuyển đổi sang Tab có kết quả khớp khi Tab hiện tại rỗng
   useEffect(() => {
     const q = searchQuery.trim();
     if (!q) return;
-    const memberMatches = MEMBER_PACKAGES.filter(p => checkPackageMatch(p, q)).length;
-    const serviceMatches = SERVICE_PACKAGES.filter(p => checkPackageMatch(p, q)).length;
+    const memberMatches = liveMemberPackages.filter(p => checkPackageMatch(p, q)).length;
+    const serviceMatches = liveServicePackages.filter(p => checkPackageMatch(p, q)).length;
     if (activeTab === 'HOI_VIEN' && memberMatches === 0 && serviceMatches > 0) {
       setActiveTab('DICH_VU');
     } else if (activeTab === 'DICH_VU' && serviceMatches === 0 && memberMatches > 0) {
       setActiveTab('HOI_VIEN');
     }
-  }, [searchQuery]);
+  }, [searchQuery, liveMemberPackages, liveServicePackages]);
 
   // 1. Đây là code để lọc danh sách chi nhánh trong Bottom Sheet
-  // 2. Cách code hoạt động: Lấy branchSearchText đối chiếu với tên, số điện thoại hoặc địa chỉ của từng chi nhánh
+  // 2. Cách code hoạt động: Lấy branchSearchText đối chiếu với danh sách chi nhánh MySQL
   const filteredBranches = useMemo(() => {
     const q = branchSearchText.trim().toLowerCase();
-    if (!q) return BRANCHES_DATA;
-    return BRANCHES_DATA.filter(b => b.name.toLowerCase().includes(q) || b.address.toLowerCase().includes(q) || b.phone.includes(q));
-  }, [branchSearchText]);
+    if (!q) return liveBranchesData;
+    return liveBranchesData.filter(b => b.name.toLowerCase().includes(q) || b.address.toLowerCase().includes(q) || (b.phone || '').includes(q));
+  }, [branchSearchText, liveBranchesData]);
 
   // 1. Đây là code để xử lý khi bấm nút quay lại (<)
   // 2. Cách code hoạt động: Kiểm tra router.canGoBack(); nếu có lịch sử trang thì router.back(), nếu không thì router.replace('/home') để trở về trang chủ an toàn
@@ -784,10 +856,10 @@ export default function SearchScreen() {
                 color: activeTab === 'HOI_VIEN' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#0F172A'
               }]}>{t('memberPackages')}</Text>{activeTab === 'HOI_VIEN' && <View style={styles.tabActiveUnderline} />}</TouchableOpacity><TouchableOpacity style={styles.tabButton} onPress={() => setActiveTab('DICH_VU')} activeOpacity={0.7}><Text style={[styles.tabButtonText, {
                 color: activeTab === 'DICH_VU' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#0F172A'
-              }]}>{t('servicePackages')}</Text>{activeTab === 'DICH_VU' && <View style={styles.tabActiveUnderline} />}</TouchableOpacity></View><View style={styles.packageContentContainer}>{activeTab === 'HOI_VIEN' ? filteredMemberPackages.length > 0 ? <View style={styles.packageCardsGrid}>{filteredMemberPackages.map(pkg => <TouchableOpacity key={pkg.id} style={[styles.packageCardItem, {
+              }]}>{t('servicePackages')}</Text>{activeTab === 'DICH_VU' && <View style={styles.tabActiveUnderline} />}</TouchableOpacity></View><View style={styles.packageContentContainer}>{activeTab === 'HOI_VIEN' ? filteredMemberPackages.length > 0 ? <View style={styles.packageCardsGrid}>{filteredMemberPackages.map(pkg => <ScalePressable key={pkg.id} style={[styles.packageCardItem, {
                 backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
                 borderColor: isDarkMode ? '#334155' : '#F1F5F9'
-              }]} activeOpacity={0.8} onPress={() => router.push({
+              }]} activeOpacity={0.85} activeScale={0.97} onPress={() => router.push({
                 pathname: '/package-detail',
                 params: {
                   id: pkg.id,
@@ -804,13 +876,13 @@ export default function SearchScreen() {
                     color: isDarkMode ? '#CBD5E1' : '#0F172A'
                   }]} numberOfLines={1}>{pkg.name}</Text><Text style={[styles.packageCardPrice, {
                     color: isDarkMode ? '#F8FAFC' : '#0F172A'
-                  }]}>{pkg.price}</Text></View></TouchableOpacity>)}</View> : /* Trạng thái không tìm thấy gói tập hội viên */<View style={styles.emptyStateBox}><Text style={[styles.emptyStateText, {
+                  }]}>{pkg.price}</Text></View></ScalePressable>)}</View> : /* Trạng thái không tìm thấy gói tập hội viên */<View style={styles.emptyStateBox}><Text style={[styles.emptyStateText, {
                 color: isDarkMode ? '#94A3B8' : '#4B5563'
               }]}>{t('noData')}</Text></View> : (/* Tab Gói Dịch Vụ: Hiển thị danh sách các gói PT được đồng bộ từ trang chủ /home */
-            filteredServicePackages.length > 0 ? <View style={styles.packageCardsGrid}>{filteredServicePackages.map(pkg => <TouchableOpacity key={pkg.id} style={[styles.packageCardItem, {
+            filteredServicePackages.length > 0 ? <View style={styles.packageCardsGrid}>{filteredServicePackages.map(pkg => <ScalePressable key={pkg.id} style={[styles.packageCardItem, {
                 backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
                 borderColor: isDarkMode ? '#334155' : '#F1F5F9'
-              }]} activeOpacity={0.8} onPress={() => router.push({
+              }]} activeOpacity={0.85} activeScale={0.97} onPress={() => router.push({
                 pathname: '/package-detail',
                 params: {
                   id: pkg.id,
@@ -827,7 +899,7 @@ export default function SearchScreen() {
                     color: isDarkMode ? '#CBD5E1' : '#0F172A'
                   }]} numberOfLines={1}>{pkg.name}</Text><Text style={[styles.packageCardPrice, {
                     color: isDarkMode ? '#F8FAFC' : '#0F172A'
-                  }]}>{pkg.price}</Text></View></TouchableOpacity>)}</View> : /* Trạng thái không tìm thấy gói dịch vụ */<View style={styles.emptyStateBox}><Text style={[styles.emptyStateText, {
+                  }]}>{pkg.price}</Text></View></ScalePressable>)}</View> : /* Trạng thái không tìm thấy gói dịch vụ */<View style={styles.emptyStateBox}><Text style={[styles.emptyStateText, {
                 color: isDarkMode ? '#94A3B8' : '#4B5563'
               }]}>{t('noData')}</Text></View>)}</View></ScrollView><Modal visible={showBranchModal} transparent animationType="slide" onRequestClose={() => setShowBranchModal(false)}><TouchableWithoutFeedback onPress={() => setShowBranchModal(false)}><View style={styles.modalBackdrop}><TouchableWithoutFeedback onPress={e => e.stopPropagation()}><View style={[styles.bottomSheetContainer, {
                   backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF'

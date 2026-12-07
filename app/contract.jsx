@@ -62,8 +62,34 @@ export default function ContractScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    mockDb,
+    userProfile,
+    unreadNotificationCount
   } = useApp();
+
+  // Đây là code để lấy danh sách hợp đồng thực tế của hội viên đang đăng nhập từ MySQL qua AppContext
+  // Cách code hoạt động: Lọc chính xác mockDb.contracts theo mã hội viên đang đăng nhập để hiển thị trọn vẹn hợp đồng đã mua tại quầy (chỉ giữ hợp đồng mẫu cho tài khoản demo WTDCC00197642)
+  const memberContracts = React.useMemo(() => {
+    const targetId = userProfile?.id || userProfile?.memberId || '';
+    const allContracts = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
+    const mine = targetId ? allContracts.filter(c => c.memberId === targetId) : [];
+    if (mine.length > 0) return mine;
+    if (!targetId || targetId === 'WTDCC00197642') {
+      return [{
+        id: 'c1',
+        code: 'WTKM-05102026-5092',
+        type: 'membership',
+        packageName: 'Gói 1 tháng',
+        startDate: '05/10/2026',
+        endDate: '05/11/2026',
+        branch: 'Gays Station 342 Tô Ký Tân Chánh Hiệp\nQuận 12',
+        remainingDays: 11,
+        status: 'active'
+      }];
+    }
+    return [];
+  }, [mockDb?.contracts, userProfile?.id, userProfile?.memberId]);
 
   // 1. Đây là code để xác định tab đang kích hoạt (active) trên thanh Bottom Navigation Bar
   // 2. Cách code hoạt động: Sử dụng pathname từ usePathname(), tại màn hình /contract bắt buộc tab thứ 2 'contract' (Hợp đồng) luôn sáng xanh #0088FF, 4 tab còn lại màu xám dịu Inactive, loại bỏ hoàn toàn việc thay đổi state nội bộ gây lệch tab
@@ -91,40 +117,52 @@ export default function ContractScreen() {
           color: colors.textPrimary
         }]}>{t('contractTitle')}</Text><View style={styles.headerRightSpacer} /></View><ScrollView style={[styles.scrollView, {
         backgroundColor: colors.screenBg
-      }]} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}><View style={styles.categoryTitleWrapper}><Text style={[styles.categoryTitleText, {
-            color: colors.textPrimary
-          }]}>{t('membershipContract')}</Text></View><TouchableOpacity activeOpacity={0.85} onPress={() => router.push('/contract-detail')} style={[styles.mainCard, {
+      }]} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>{memberContracts.length === 0 ? <View style={[styles.mainCard, {
           backgroundColor: colors.cardBg,
-          borderColor: colors.cardBorder
-        }]}><View style={styles.cardHeaderRow}><View style={styles.cardHeaderLeft}><View style={styles.userIconCircle}><Ionicons name="person" size={20} color="#0088FF" /></View><View style={styles.packageTitleColumn}><Text style={[styles.packageNameText, {
-                  color: colors.textPrimary
-                }]}>{t('contractPackageName')}</Text><Text style={styles.contractCodeText}>{t('contractCode')}</Text></View></View><View style={[styles.statusBadgePill, {
-              backgroundColor: colors.badgeActivatedBg,
-              borderColor: colors.badgeActivatedBorder
-            }]}><Text style={[styles.statusBadgePillText, {
-                color: colors.badgeActivatedText
-              }]}>{t('activatedBadge')}</Text></View></View><View style={[styles.innerDetailBox, {
-            backgroundColor: colors.innerCardBg,
-            borderColor: colors.innerCardBorder
-          }]}><View style={styles.detailRow}><Text style={[styles.detailLabel, {
-                color: colors.textSecondary
-              }]}>{t('startDate')}</Text><Text style={[styles.detailValue, {
-                color: colors.textPrimary
-              }]}>05/10/2026</Text></View><View style={styles.detailRow}><Text style={[styles.detailLabel, {
-                color: colors.textSecondary
-              }]}>{t('expiryDate')}</Text><Text style={[styles.detailValue, {
-                color: colors.textPrimary
-              }]}>05/11/2026</Text></View><View style={styles.detailRowBranch}><Text style={[styles.detailLabel, {
-                color: colors.textSecondary
-              }]}>{t('branchLabel')}</Text><Text style={[styles.branchValueText, {
-                color: colors.textPrimary
-              }]}>{t('branchNameFull')}</Text></View><View style={[styles.dividerLine, {
-              backgroundColor: colors.dividerLine
-            }]} /><View style={styles.remainingRow}><View style={styles.remainingLeftGroup}><Ionicons name="time-outline" size={19} color="#0088FF" /><Text style={[styles.remainingLabelText, {
+          borderColor: colors.cardBorder,
+          alignItems: 'center',
+          paddingVertical: 28
+        }]}><Text style={{ color: colors.textSecondary, fontSize: 14, fontWeight: '500' }}>Bạn chưa có hợp đồng gói tập nào đang hiệu lực.</Text></View> : memberContracts.map((contract, idx) => {
+        const isService = contract.type === 'service' || contract.type === 'DICH_VU';
+        const isPending = contract.status === 'pending_payment';
+        const remVal = isService ? (contract.remainingSessions ?? 0) : (contract.remainingDays ?? 0);
+        const remUnit = isService ? (currentLang === 'en' ? 'sessions' : 'buổi') : (currentLang === 'en' ? 'days' : 'ngày');
+        const statusText = isPending ? (currentLang === 'en' ? 'PENDING PAYMENT' : 'CHỜ THANH TOÁN') : t('activatedBadge');
+        return <View key={contract.id || `cnt-${idx}`} style={{ marginBottom: 16 }}><View style={styles.categoryTitleWrapper}><Text style={[styles.categoryTitleText, {
+              color: colors.textPrimary
+            }]}>{isService ? t('serviceContract') : t('membershipContract')}</Text></View><ScalePressable activeOpacity={0.85} activeScale={0.97} onPress={() => router.push({ pathname: '/contract-detail', params: { id: contract.id || contract.code } })} style={[styles.mainCard, {
+            backgroundColor: colors.cardBg,
+            borderColor: colors.cardBorder
+          }]}><View style={styles.cardHeaderRow}><View style={styles.cardHeaderLeft}><View style={styles.userIconCircle}><Ionicons name={isService ? 'barbell' : 'person'} size={20} color="#0088FF" /></View><View style={styles.packageTitleColumn}><Text style={[styles.packageNameText, {
+                    color: colors.textPrimary
+                  }]}>{contract.packageName || t('contractPackageName')}</Text><Text style={styles.contractCodeText}>{contract.code || t('contractCode')}</Text></View></View><View style={[styles.statusBadgePill, {
+                backgroundColor: isPending ? '#FEF3C7' : colors.badgeActivatedBg,
+                borderColor: isPending ? '#F59E0B' : colors.badgeActivatedBorder
+              }]}><Text style={[styles.statusBadgePillText, {
+                  color: isPending ? '#B45309' : colors.badgeActivatedText
+                }]}>{statusText}</Text></View></View><View style={[styles.innerDetailBox, {
+              backgroundColor: colors.innerCardBg,
+              borderColor: colors.innerCardBorder
+            }]}><View style={styles.detailRow}><Text style={[styles.detailLabel, {
                   color: colors.textSecondary
-                }]}>{t('remainingLabel')}</Text></View><Text style={[styles.remainingDaysValue, {
-                color: colors.textPrimary
-              }]}>{t('remainingDays')}</Text></View></View></TouchableOpacity><View style={{
+                }]}>{t('startDate')}</Text><Text style={[styles.detailValue, {
+                  color: colors.textPrimary
+                }]}>{contract.startDate || '05/10/2026'}</Text></View><View style={styles.detailRow}><Text style={[styles.detailLabel, {
+                  color: colors.textSecondary
+                }]}>{t('expiryDate')}</Text><Text style={[styles.detailValue, {
+                  color: colors.textPrimary
+                }]}>{contract.endDate || '05/11/2026'}</Text></View><View style={styles.detailRowBranch}><Text style={[styles.detailLabel, {
+                  color: colors.textSecondary
+                }]}>{t('branchLabel')}</Text><Text style={[styles.branchValueText, {
+                  color: colors.textPrimary
+                }]}>{contract.branch || t('branchNameFull')}</Text></View><View style={[styles.dividerLine, {
+                backgroundColor: colors.dividerLine
+              }]} /><View style={styles.remainingRow}><View style={styles.remainingLeftGroup}><Ionicons name="time-outline" size={19} color="#0088FF" /><Text style={[styles.remainingLabelText, {
+                    color: colors.textSecondary
+                  }]}>{t('remainingLabel')}</Text></View><Text style={[styles.remainingDaysValue, {
+                  color: colors.textPrimary
+                }]}>{`${remVal} ${remUnit}`}</Text></View></View></ScalePressable></View>;
+      })}<View style={{
           height: 120
         }} /></ScrollView><View style={[styles.bottomBarMask, {
         backgroundColor: isDarkMode ? colors.screenBg : '#F5F6F8'
@@ -137,7 +175,7 @@ export default function ContractScreen() {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }, activeTab === 'contract' && styles.navItemTextActive]}>{t('navContract')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/workout')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'workout' ? 'watch' : 'watch-outline'} size={23} color={activeTab === 'workout' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
-            }, activeTab === 'workout' && styles.navItemTextActive]}>{t('navWorkout')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/notifications')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'notifications' ? 'notifications' : 'notifications-outline'} size={23} color={activeTab === 'notifications' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /><View style={styles.navBadge}><Text style={styles.navBadgeText}>11</Text></View></View><Text style={[styles.navItemText, {
+            }, activeTab === 'workout' && styles.navItemTextActive]}>{t('navWorkout')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/notifications')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'notifications' ? 'notifications' : 'notifications-outline'} size={23} color={activeTab === 'notifications' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} />{unreadNotificationCount > 0 ? <View style={styles.navBadge}><Text style={styles.navBadgeText}>{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</Text></View> : null}</View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
             }, activeTab === 'notifications' && styles.navItemTextActive]}>{t('navNotifications')}</Text></ScalePressable><ScalePressable style={styles.navItem} onPress={() => router.push('/account')} activeOpacity={0.7}><View style={styles.navIconContainer}><Ionicons name={activeTab === 'account' ? 'person' : 'person-outline'} size={23} color={activeTab === 'account' ? '#0088FF' : isDarkMode ? '#94A3B8' : '#64748B'} /></View><Text style={[styles.navItemText, {
               color: isDarkMode ? '#94A3B8' : '#64748B'
