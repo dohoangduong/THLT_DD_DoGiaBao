@@ -516,7 +516,7 @@ export default function RenewalHistoryScreen() {
         }]}>{filterDebtOnly ? t('noDataAvailable') : currentLang === 'en' ? 'No contracts found in this time range' : 'Không có hợp đồng nào trong khoảng thời gian này'}</Text></View> : filteredContracts.map(contract => <View key={contract.id} style={[styles.contractCard, {
         backgroundColor: isDarkMode ? '#1E293B' : '#FFFFFF',
         borderColor: isDarkMode ? '#334155' : '#E2E8F0'
-      }]}><View style={styles.contractTopRow}><Image source={require("../img/Logo_Transparent.png")} style={[styles.logoImage, isDarkMode && {
+      }]}><View style={styles.contractTopRow}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.logoImage, isDarkMode && {
             filter: 'drop-shadow(0 1px 4px rgba(0, 136, 255, 0.4))'
           }]} resizeMode="contain" /><View style={styles.activeBadge}><Text style={styles.activeBadgeText}>{t('activeStatus')}</Text></View></View><Text style={[styles.packageNameText, {
           color: isDarkMode ? '#F8FAFC' : '#0F172A'

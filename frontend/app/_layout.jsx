@@ -59,7 +59,7 @@ function NavigationStack() {
       };
 
       try {
-        const logoAsset = require('../img/Logo_Transparent.png');
+        const logoAsset = require('../assets/images/Logo_Transparent.png');
         const logoUri = logoAsset?.uri || logoAsset?.default || logoAsset || '/img/Logo_Transparent.png';
         updateFavicon(typeof logoUri === 'string' ? (logoUri.includes('?') ? logoUri : logoUri + '?v=2') : '/img/Logo_Transparent.png?v=2');
       } catch (e) {

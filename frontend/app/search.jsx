@@ -868,7 +868,7 @@ export default function SearchScreen() {
                   type: pkg.type,
                   duration: pkg.duration
                 }
-              })}><View style={styles.packageCardLogoBox}><Image source={require("../img/Logo_Transparent.png")} style={[styles.packageCardLogoImage, isDarkMode && {
+              })}><View style={styles.packageCardLogoBox}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.packageCardLogoImage, isDarkMode && {
                     filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.35))'
                   }]} resizeMode="contain" /></View><View style={[styles.cardDividerLine, {
                   backgroundColor: isDarkMode ? '#334155' : '#F1F5F9'
@@ -891,7 +891,7 @@ export default function SearchScreen() {
                   type: pkg.type,
                   duration: pkg.duration
                 }
-              })}><View style={styles.packageCardLogoBox}><Image source={require("../img/Logo_Transparent.png")} style={[styles.packageCardLogoImage, isDarkMode && {
+              })}><View style={styles.packageCardLogoBox}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.packageCardLogoImage, isDarkMode && {
                     filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.35))'
                   }]} resizeMode="contain" /></View><View style={[styles.cardDividerLine, {
                   backgroundColor: isDarkMode ? '#334155' : '#F1F5F9'

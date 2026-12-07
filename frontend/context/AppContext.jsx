@@ -1,6 +1,11 @@
 import React, { createContext, useState, useEffect, useContext, useMemo, useCallback, useRef } from "react";
 import { Platform } from "react-native";
 import { INITIAL_MOCK_DATABASE } from "./mockData";
+import {
+  apiRequest,
+  setMemberAuthToken,
+  clearMemberAuthToken
+} from "../services/api";
 // 1. Đây là code để định nghĩa kho từ điển song ngữ Tiếng Việt (VI) và Tiếng Anh (EN)
 // 2. Cách code hoạt động: Chứa danh sách cặp từ khóa - giá trị tương ứng cho toàn bộ các nhãn trên màn hình Tài khoản, Trang chủ và Thanh điều hướng
 export const DICTIONARY = {
@@ -871,89 +876,54 @@ export function AppProvider({
     setApiSyncError(null);
   }, []);
 
-  // Đây là code để gửi yêu cầu HTTP JSON tới máy chủ Backend (/api/*) có kiểm soát timeout an toàn
-  // Cách code hoạt động: Sử dụng AbortController (mặc định 6000ms), xử lý riêng HTTP 503 mất kết nối MySQL XAMPP và lỗi mạng/timeout mà không làm sập ứng dụng
-  const fetchApiJson = useCallback(async (url, options = {}, timeoutMs = 6000) => {
-    if (typeof fetch === 'undefined') {
-      return { ok: false, status: 0, message: 'Môi trường không hỗ trợ fetch.' };
+  // Đây là code để gửi yêu cầu HTTP JSON tới máy chủ Backend cổng 3000 qua tầng services/api.js tập trung
+  // Cách code hoạt động: Gọi apiRequest() trỏ chuẩn về API_BASE_URL (http://localhost:3000/api), chỉ hiển thị banner báo lỗi toàn cục khi mất kết nối MySQL (503) hoặc lỗi mạng ở tác vụ nền
+  const fetchApiJson = useCallback(async (url, options = {}, timeoutMs = 8000, showSyncBannerOnError = true) => {
+    const res = await apiRequest(url, options, timeoutMs);
+    if (!res.ok && showSyncBannerOnError) {
+      if (res.status === 503 || res.isNetworkError) {
+        reportApiSyncError(res.message, 4500);
+      }
     }
-    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
-    try {
-      const response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(options.headers || {})
-        },
-        ...options,
-        signal: controller ? controller.signal : options.signal
-      });
-      if (timer) clearTimeout(timer);
-      let json = null;
-      try {
-        json = await response.json();
-      } catch (_) {
-        json = null;
-      }
-      if (response.status === 503) {
-        const offlineMsg = (json && json.message) || 'Không thể kết nối Cơ sở dữ liệu MySQL trên XAMPP. Vui lòng bật MySQL ở cổng 3306 và thử lại.';
-        reportApiSyncError(offlineMsg, 5000);
-        return { ok: false, status: 503, message: offlineMsg, field: json?.field, errorCode: json?.errorCode || 'MYSQL_OFFLINE' };
-      }
-      if (!response.ok || (json && json.success === false)) {
-        return {
-          ok: false,
-          status: response.status,
-          message: (json && json.message) || `Yêu cầu không thành công (${response.status}).`,
-          field: json?.field,
-          errorCode: json?.errorCode,
-          data: json?.data
-        };
-      }
-      return { ok: true, status: response.status, message: json?.message, data: json?.data ?? json };
-    } catch (err) {
-      if (timer) clearTimeout(timer);
-      const isTimeout = err && err.name === 'AbortError';
-      const netMsg = isTimeout
-        ? 'Kết nối tới máy chủ quá thời gian chờ. Đang giữ nguyên dữ liệu hiện tại.'
-        : 'Không thể kết nối máy chủ API. Đang hiển thị dữ liệu gần nhất.';
-      reportApiSyncError(netMsg, 4000);
-      return { ok: false, status: 0, isNetworkError: true, message: netMsg };
-    }
+    return res;
   }, [reportApiSyncError]);
 
   // Đây là code để tự động nạp và đồng bộ toàn bộ dữ liệu thực tế từ MySQL (GET /api/member/bootstrap)
-  // Cách code hoạt động: Gọi API /api/member/bootstrap, cập nhật userProfile (giữ nguyên avatar Base64 cục bộ nếu có) và mockDb, đồng thời lưu cache vào localStorage
+  // Cách code hoạt động: Gọi API cổng 3000 /api/member/bootstrap kèm Bearer token, cập nhật userProfile (gồm currentMembership, activePerks, memberAddons) và mockDb, đồng thời lưu cache vào localStorage
   const isRefreshingRef = useRef(false);
-  const refreshMysqlData = useCallback(async (silent = false) => {
-    if (typeof window === 'undefined' || isRefreshingRef.current) return false;
+  const refreshMysqlData = useCallback(async (silent = false, force = false) => {
+    if (!force && isRefreshingRef.current) return false;
     isRefreshingRef.current = true;
     try {
-      const res = await fetchApiJson('/api/member/bootstrap', { method: 'GET' }, 6000);
+      const res = await fetchApiJson('/api/member/bootstrap', { method: 'GET' }, 8000, !silent);
       if (!res.ok || !res.data) {
-        if (silent) {
-          // Giữ lại thông báo 503 nếu MySQL offline
-        }
         return false;
       }
       const d = res.data;
       if (d.member) {
+        const nextMembership = d.currentMembership || d.member.currentMembership || null;
+        const nextPerks = d.activePerks || nextMembership?.perksJson || null;
+        const nextAddons = Array.isArray(d.memberAddons)
+          ? d.memberAddons
+          : (Array.isArray(d.member.memberAddons) ? d.member.memberAddons : []);
         setUserProfile(prev => {
-          const localAvatar = prev?.avatar || prev?.avatarUri || null;
+          const isSameMember = prev && (prev.id === d.member.id || prev.memberId === d.member.id);
+          const localAvatar = isSameMember ? (prev?.avatar || prev?.avatarUri || null) : null;
           const serverAvatar = d.member.avatar || d.member.avatarUri || null;
           const finalAv = serverAvatar || localAvatar || null;
           const nextProfile = {
-            ...prev,
             ...d.member,
             id: d.member.id || prev?.id || 'WTDCC00197642',
             memberId: d.member.memberId || d.member.id || prev?.memberId || 'WTDCC00197642',
             height: d.member.height !== undefined && d.member.height !== null ? String(d.member.height) : prev?.height,
             weight: d.member.weight !== undefined && d.member.weight !== null ? String(d.member.weight) : prev?.weight,
+            currentMembership: nextMembership,
+            activePerks: nextPerks,
+            memberAddons: nextAddons,
             avatar: finalAv,
             avatarUri: finalAv
           };
-          if (window.localStorage) {
+          if (typeof window !== 'undefined' && window.localStorage) {
             window.localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(nextProfile));
           }
           return nextProfile;
@@ -963,7 +933,10 @@ export function AppProvider({
         const nextDb = {
           ...prev,
           packages: Array.isArray(d.packages) ? d.packages : prev.packages,
+          addonPackages: Array.isArray(d.addonPackages) ? d.addonPackages : (prev.addonPackages || []),
+          memberAddons: Array.isArray(d.memberAddons) ? d.memberAddons : (prev.memberAddons || []),
           contracts: Array.isArray(d.contracts) ? d.contracts : prev.contracts,
+          contractHistory: Array.isArray(d.contractHistory) ? d.contractHistory : (prev.contractHistory || []),
           classes: Array.isArray(d.classes) ? d.classes : prev.classes,
           vouchers: Array.isArray(d.vouchers) ? d.vouchers : prev.vouchers,
           branches: Array.isArray(d.branches) ? d.branches : prev.branches,
@@ -971,7 +944,7 @@ export function AppProvider({
           bookings: Array.isArray(d.bookings) ? d.bookings : prev.bookings,
           checkins: Array.isArray(d.checkins) ? d.checkins : prev.checkins
         };
-        if (window.localStorage) {
+        if (typeof window !== 'undefined' && window.localStorage) {
           try {
             window.localStorage.setItem(STORAGE_MOCK_DB_KEY, JSON.stringify(nextDb));
           } catch (_) {}
@@ -1739,12 +1712,12 @@ export function AppProvider({
     }
   };
 
-  // Đây là code để xử lý hàm đăng nhập đối chiếu số điện thoại hoặc Email và mật khẩu trực tiếp trên MySQL
-  // Cách code hoạt động: Gọi POST /api/user/login xác thực trên bảng members MySQL; giữ nguyên thông báo lỗi 401/403/404/503 từ backend (chỉ fallback local khi rớt mạng hoàn toàn), đồng bộ lại dữ liệu bootstrap khi thành công
+  // Đây là code để xử lý hàm đăng nhập hội viên gọi trực tiếp sang Backend cổng 3000 (MySQL gays_station_db)
+  // Cách code hoạt động: Gửi POST http://localhost:3000/api/user/login kèm identifier/phoneNumber và password; lưu Bearer token, cập nhật userProfile, tải ngay bootstrap thật từ MySQL và trả đúng thông báo lỗi tiếng Việt từ backend nếu thất bại
   const login = async (accountInput, passwordInput) => {
     const acc = String(accountInput || '').trim();
-    const pwd = String(passwordInput || '').trim();
-    if (!acc || !pwd) {
+    const rawPwd = passwordInput !== undefined && passwordInput !== null ? String(passwordInput) : '';
+    if (!acc || !rawPwd.trim()) {
       return {
         success: false,
         errorType: 'EMPTY',
@@ -1752,71 +1725,47 @@ export function AppProvider({
       };
     }
 
-    if (typeof window !== 'undefined') {
-      const apiRes = await fetchApiJson('/api/user/login', {
-        method: 'POST',
-        body: JSON.stringify({ phoneNumber: acc, account: acc, password: pwd })
-      });
-      if (apiRes.ok && apiRes.data) {
-        const loggedUser = apiRes.data;
-        setIsLoggedIn(true);
-        setUserProfile(prev => {
-          const av = prev?.avatar || prev?.avatarUri || loggedUser.avatar || null;
-          const nextUser = { ...loggedUser, avatar: av, avatarUri: av };
-          if (window.localStorage) {
-            window.localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(nextUser));
-          }
-          return nextUser;
-        });
-        await refreshMysqlData(true);
-        return { success: true, user: loggedUser };
+    const apiRes = await fetchApiJson('/api/user/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier: acc, phoneNumber: acc, account: acc, password: rawPwd })
+    }, 8000, false);
+
+    if (apiRes.ok && apiRes.data) {
+      const loggedUser = apiRes.data;
+      if (apiRes.token) {
+        setMemberAuthToken(apiRes.token);
       }
-      if (!apiRes.isNetworkError) {
-        return {
-          success: false,
-          status: apiRes.status,
-          errorCode: apiRes.errorCode,
-          errorType: apiRes.field === 'password' ? 'WRONG_PASSWORD' : 'BACKEND_ERROR',
-          message: apiRes.message
+      setIsLoggedIn(true);
+      setUserProfile(prev => {
+        const isSameMember = prev && (prev.id === loggedUser.id || prev.memberId === loggedUser.id);
+        const av = loggedUser.avatar || loggedUser.avatarUri || (isSameMember ? (prev?.avatar || prev?.avatarUri) : null) || null;
+        const nextUser = {
+          ...loggedUser,
+          activePerks: loggedUser.currentMembership?.perksJson || null,
+          avatar: av,
+          avatarUri: av
         };
-      }
+        if (typeof window !== 'undefined' && window.localStorage) {
+          window.localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(nextUser));
+        }
+        return nextUser;
+      });
+      await refreshMysqlData(true, true);
+      return { success: true, user: loggedUser };
     }
 
-    const matchedUser = registeredUsers.find(u => {
-      const pMatch = u.phoneNumber && u.phoneNumber.trim() === acc;
-      const eMatch = u.email && u.email.trim().toLowerCase() === acc.toLowerCase();
-      const idMatch = u.memberId && u.memberId.trim() === acc || u.id && u.id.trim() === acc;
-      const aliasMatch = u.phoneNumber === '0355670212' && acc === '0889555569';
-      return pMatch || eMatch || idMatch || aliasMatch;
-    });
-    if (!matchedUser) {
-      return {
-        success: false,
-        errorType: 'NOT_FOUND',
-        message: currentLang === 'en' ? 'Account does not exist. Please register!' : 'Tài khoản không tồn tại trong hệ thống. Vui lòng đăng ký!'
-      };
-    }
-    if (matchedUser.password !== pwd) {
-      return {
-        success: false,
-        errorType: 'WRONG_PASSWORD',
-        message: currentLang === 'en' ? 'Incorrect password. Please try again!' : 'Mật khẩu không chính xác. Vui lòng thử lại!'
-      };
-    }
-
-    setIsLoggedIn(true);
-    setUserProfile(matchedUser);
-    if (typeof window !== 'undefined' && window.localStorage) {
-      window.localStorage.setItem(STORAGE_PROFILE_KEY, JSON.stringify(matchedUser));
-    }
     return {
-      success: true,
-      user: matchedUser
+      success: false,
+      status: apiRes.status,
+      isNetworkError: Boolean(apiRes.isNetworkError),
+      errorCode: apiRes.errorCode,
+      errorType: apiRes.field === 'password' ? 'WRONG_PASSWORD' : (apiRes.status === 404 ? 'NOT_FOUND' : 'BACKEND_ERROR'),
+      message: apiRes.message || 'Không thể kết nối tới máy chủ Backend (cổng 3000).'
     };
   };
 
-  // Đây là code để xử lý kích hoạt tài khoản App từ hồ sơ hội viên đã tạo tại quầy trên MySQL
-  // Cách code hoạt động: Gọi POST /api/user/register đối chiếu (chi nhánh + SĐT) trực tiếp trên MySQL; tuyệt đối không tạo hồ sơ giả cục bộ nếu thất bại hoặc lỗi mạng
+  // Đây là code để xử lý kích hoạt tài khoản App từ hồ sơ hội viên đã tạo tại quầy trên MySQL cổng 3000
+  // Cách code hoạt động: Gọi POST /api/user/register đối chiếu (chi nhánh + SĐT) trực tiếp trên MySQL và hiển thị chính xác thông báo tiếng Việt từ server
   const registerUser = async userData => {
     const cleanPhone = String(userData.phoneNumber || userData.phone || '').trim();
     const cleanEmail = String(userData.email || '').trim().toLowerCase();
@@ -1824,54 +1773,49 @@ export function AppProvider({
     const cleanConfirmPassword = userData.confirmPassword !== undefined ? String(userData.confirmPassword) : cleanPassword;
     const cleanName = String(userData.fullName || userData.customerName || userData.name || '').trim();
 
-    if (typeof window !== 'undefined') {
-      const apiRes = await fetchApiJson('/api/user/register', {
-        method: 'POST',
-        body: JSON.stringify({
-          fullName: cleanName,
-          phoneNumber: cleanPhone,
-          email: cleanEmail,
-          password: cleanPassword,
-          confirmPassword: cleanConfirmPassword,
-          branchId: userData.branchId || '',
-          branch: userData.branch || userData.selectedBranch || '',
-          gender: userData.gender || ''
-        })
-      });
-      if (apiRes.ok && apiRes.data) {
-        const activatedUser = apiRes.data;
-        const filteredUsers = registeredUsers.filter(
-          u => u.id !== activatedUser.id && u.memberId !== activatedUser.memberId && u.phoneNumber !== activatedUser.phoneNumber
-        );
-        saveRegisteredUsers([...filteredUsers, activatedUser]);
-        await refreshMysqlData(true);
-        return { success: true, user: activatedUser, message: apiRes.message };
-      }
-      return {
-        success: false,
-        status: apiRes.status,
-        field: apiRes.field,
-        errorCode: apiRes.errorCode,
-        message: apiRes.message || 'Không thể kết nối máy chủ để kích hoạt tài khoản App.'
-      };
+    const apiRes = await fetchApiJson('/api/user/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        fullName: cleanName,
+        phoneNumber: cleanPhone,
+        email: cleanEmail,
+        password: cleanPassword,
+        confirmPassword: cleanConfirmPassword,
+        branchId: userData.branchId || '',
+        branch: userData.branch || userData.selectedBranch || '',
+        gender: userData.gender || ''
+      })
+    }, 8000, false);
+
+    if (apiRes.ok && apiRes.data) {
+      const activatedUser = apiRes.data;
+      const filteredUsers = registeredUsers.filter(
+        u => u.id !== activatedUser.id && u.memberId !== activatedUser.memberId && u.phoneNumber !== activatedUser.phoneNumber
+      );
+      saveRegisteredUsers([...filteredUsers, activatedUser]);
+      await refreshMysqlData(true, true);
+      return { success: true, user: activatedUser, message: apiRes.message };
     }
 
     return {
       success: false,
-      message: 'Vui lòng kết nối máy chủ MySQL để kích hoạt tài khoản App.'
+      status: apiRes.status,
+      field: apiRes.field,
+      errorCode: apiRes.errorCode,
+      message: apiRes.message || 'Không thể kết nối tới máy chủ Backend (cổng 3000) để kích hoạt tài khoản App.'
     };
   };
 
-  // 1. Đây là code để xử lý hàm đăng xuất (logout) đồng bộ phiên MySQL & localStorage
-  // 2. Cách code hoạt động: Đặt setIsLoggedIn(false), xóa khóa gs_gym_is_logged_in và gọi POST /api/member/logout xóa cookie phiên
+  // Đây là code để xử lý hàm đăng xuất (logout) đồng bộ phiên MySQL cổng 3000 & localStorage
+  // Cách code hoạt động: Thu hồi Bearer token, xóa trạng thái đăng nhập khỏi localStorage và gọi POST /api/member/logout trên cổng 3000
   const logout = () => {
+    clearMemberAuthToken();
     setIsLoggedIn(false);
-    if (typeof window !== 'undefined') {
-      if (window.localStorage) {
-        window.localStorage.removeItem(STORAGE_IS_LOGGED_IN);
-      }
-      fetch('/api/member/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.removeItem(STORAGE_IS_LOGGED_IN);
+      window.localStorage.removeItem(STORAGE_PROFILE_KEY);
     }
+    fetchApiJson('/api/member/logout', { method: 'POST', body: JSON.stringify({}) }, 5000, false).catch(() => {});
   };
 
   // Lưu trạng thái Theme vào localStorage khi thay đổi

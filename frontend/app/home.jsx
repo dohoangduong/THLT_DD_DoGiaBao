@@ -85,18 +85,24 @@ const BRANCHES_DATA = [
 export default function HomeScreen() {
   // 1. Đây là code để khai báo hook useApp và các biến giao diện, ngôn ngữ, chi nhánh, dữ liệu cơ sở dữ liệu
   // 2. Cách code hoạt động: Đặt khai báo const { isDarkMode, currentLang, colors, t, selectedBranch, setSelectedBranch, mockDb } = useApp() lên hàng đầu tiên ngay sau khi mở hàm component HomeScreen
-  const { isDarkMode, currentLang, colors, t, selectedBranch, setSelectedBranch, mockDb, unreadNotificationCount } = useApp();
+  const { isDarkMode, currentLang, colors, t, selectedBranch, setSelectedBranch, mockDb, userProfile, unreadNotificationCount } = useApp();
 
-  // Đây là code để chuẩn hóa và đồng bộ danh sách gói tập, hợp đồng đang hoạt động từ MySQL
-  // Cách code hoạt động: Đọc từ mockDb.packages và mockDb.contracts; định dạng lại đơn giá dấu chấm phân cách nghìn
+  // Đây là code để chuẩn hóa và đồng bộ danh sách gói tập, hợp đồng, hạng thẻ và dịch vụ Add-on đang hoạt động từ MySQL
+  // Cách code hoạt động: Đọc từ mockDb.packages, mockDb.contracts, userProfile.currentMembership và mockDb.memberAddons; định dạng đơn giá dấu chấm phân cách nghìn
   const formatVndDot = (val, fallback) => {
     const num = Number(val);
     if (!Number.isFinite(num) || num <= 0) return fallback;
     return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   };
   const dbPackagesList = Array.isArray(mockDb?.packages) ? mockDb.packages : [];
-  const resolveHomePkg = (ids, kw, fallback) => {
-    const found = dbPackagesList.find(p => ids.includes(String(p.id)) || String(p.name || '').toLowerCase().includes(kw));
+  const resolveHomePkg = (ids, kw, fallback, preferredType) => {
+    const poolByType = preferredType
+      ? dbPackagesList.filter(p => p.type === preferredType || String(p.category || '').toUpperCase() === (preferredType === 'service' ? 'PT' : 'MEMBERSHIP'))
+      : dbPackagesList;
+    const found =
+      poolByType.find(p => ids.includes(String(p.id))) ||
+      poolByType.find(p => String(p.name || '').toLowerCase().includes(kw)) ||
+      dbPackagesList.find(p => ids.includes(String(p.id)));
     const durationVal = found?.duration || (found?.durationDays ? `${found.durationDays} ngày` : (found?.sessions ? `${found.sessions} buổi` : fallback.duration));
     return {
       id: found?.id || fallback.id,
@@ -106,13 +112,20 @@ export default function HomeScreen() {
       duration: durationVal,
     };
   };
-  const pkg1Month = resolveHomePkg(['pkg-1', 'month_1'], '1 tháng', { id: 'month_1', name: 'Gói 1 tháng', price: '320.000', type: 'HOI_VIEN', duration: '1 tháng' });
-  const pkg3Plus1 = resolveHomePkg(['pkg-2', 'month_3_plus_1'], '3 + 1', { id: 'month_3_plus_1', name: 'Gói 3 + 1 tháng', price: '960.000', type: 'HOI_VIEN', duration: '4 tháng' });
-  const pkgPt3 = resolveHomePkg(['pkg-3', 'pt_3'], 'pt 3', { id: 'pt_3', name: 'Gói PT 3 buổi', price: '900.000', type: 'DICH_VU', duration: '3 buổi' });
-  const pkgPt12 = resolveHomePkg(['pkg-4', 'pt_12'], 'pt 12', { id: 'pt_12', name: 'Gói PT 12 buổi', price: '3.200.000', type: 'DICH_VU', duration: '12 buổi' });
+  const pkg1Month = resolveHomePkg(['pkg-1', 'month_1'], '1 tháng', { id: 'month_1', name: 'Gói 1 tháng', price: '320.000', type: 'HOI_VIEN', duration: '1 tháng' }, 'membership');
+  const pkg3Plus1 = resolveHomePkg(['pkg-2', 'month_3_plus_1'], '3+1', { id: 'month_3_plus_1', name: 'Gói 3 + 1 tháng', price: '960.000', type: 'HOI_VIEN', duration: '4 tháng' }, 'membership');
+  const pkgPt3 = resolveHomePkg(['pkg-5', 'pt_3'], '3 buổi', { id: 'pt_3', name: 'Gói PT 3 buổi', price: '900.000', type: 'DICH_VU', duration: '3 buổi' }, 'service');
+  const pkgPt12 = resolveHomePkg(['pkg-6', 'pt_12'], '12 buổi', { id: 'pt_12', name: 'Gói PT 12 buổi', price: '4.200.000', type: 'DICH_VU', duration: '12 buổi' }, 'service');
   const dbContractsList = Array.isArray(mockDb?.contracts) ? mockDb.contracts : [];
   const activeMemberContract = dbContractsList.find(c => c.type === 'HOI_VIEN' || c.type === 'membership') || null;
   const activeServiceContract = dbContractsList.find(c => c.type === 'DICH_VU' || c.type === 'service') || null;
+  const activeMemberAddons = (
+    Array.isArray(mockDb?.memberAddons) && mockDb.memberAddons.length > 0
+      ? mockDb.memberAddons
+      : (Array.isArray(userProfile?.memberAddons) ? userProfile.memberAddons : [])
+  ).filter(a => a && a.status === 'ACTIVE');
+  const activeTierLabel = userProfile?.currentMembership?.tierLabel || activeMemberContract?.tierLabel || '';
+  const activeMemberFullName = userProfile?.fullName || activeMemberContract?.memberName || '';
 
   // 1. Đây là code để kích hoạt tải phông chữ Plus Jakarta Sans trong React Native
   // 2. Cách code hoạt động: useFonts tải bất đồng bộ các tệp font; khi hoàn tất, biến fontsLoaded sẽ chuyển thành true
@@ -1167,7 +1180,7 @@ export default function HomeScreen() {
                 {/* Logo tròn GS GAYS STATION bên trái */}
                 <View style={styles.searchLogoCircle}>
                   <Image
-                    source={require('../img/Logo_Transparent.png')}
+                    source={require('../assets/images/Logo_Transparent.png')}
                     style={styles.searchLogoImage}
                     resizeMode="contain"
                   />
@@ -1372,6 +1385,35 @@ export default function HomeScreen() {
                 </View>
 
               </View>
+
+              {/* Đây là code để hiển thị tên hội viên, hạng thẻ hiện tại và dịch vụ Add-on còn lượt đồng bộ từ MySQL */}
+              {/* Cách code hoạt động: Đọc userProfile.fullName, activeTierLabel và activeMemberAddons từ bootstrap MySQL, hiển thị theo phong cách Clean Light Mode (#FFFFFF / viền #E2E8F0 / nhấn #0088FF) */}
+              {(activeMemberFullName || activeTierLabel || activeMemberAddons.length > 0) ? (
+                <View style={[styles.memberSyncStrip, { backgroundColor: isDarkMode ? '#0F172A' : '#FFFFFF', borderColor: isDarkMode ? '#334155' : '#E2E8F0' }]}>
+                  <View style={styles.memberSyncTopRow}>
+                    <Text style={[styles.memberSyncName, { color: colors.textPrimary }]} numberOfLines={1}>
+                      {activeMemberFullName || 'Hội viên Gays Station'}
+                    </Text>
+                    {activeTierLabel ? (
+                      <Text style={styles.memberSyncTier} numberOfLines={1}>
+                        {activeTierLabel}
+                      </Text>
+                    ) : null}
+                  </View>
+                  {activeMemberAddons.length > 0 ? (
+                    <View style={[styles.memberSyncAddonRow, { borderTopColor: isDarkMode ? '#334155' : '#E2E8F0' }]}>
+                      <Text style={[styles.memberSyncAddonName, { color: colors.textSecondary }]} numberOfLines={1}>
+                        Add-on: {activeMemberAddons[0].addonName}
+                      </Text>
+                      <Text style={styles.memberSyncAddonCredits}>
+                        {activeMemberAddons[0].unitType === 'CREDITS'
+                          ? `${activeMemberAddons[0].remainingCredits}/${activeMemberAddons[0].totalCredits} lượt`
+                          : `HSD ${activeMemberAddons[0].endDate}`}
+                      </Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
 
             </ScalePressable>
 
@@ -1760,7 +1802,7 @@ export default function HomeScreen() {
                     {/* Logo GAYS STATION ở nửa trên thẻ gói */}
                     <View style={styles.packageLogoContainer}>
                       <Image
-                        source={require('../img/Logo_Transparent.png')}
+                        source={require('../assets/images/Logo_Transparent.png')}
                         style={[
                           styles.packageLogoImage,
                           isDarkMode && { filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.35))' }
@@ -1799,7 +1841,7 @@ export default function HomeScreen() {
                   >
                     <View style={styles.packageLogoContainer}>
                       <Image
-                        source={require('../img/Logo_Transparent.png')}
+                        source={require('../assets/images/Logo_Transparent.png')}
                         style={[
                           styles.packageLogoImage,
                           isDarkMode && { filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.35))' }
@@ -1841,7 +1883,7 @@ export default function HomeScreen() {
                     {/* Logo GS GAYS STATION nhận diện thương hiệu */}
                     <View style={styles.packageLogoContainer}>
                       <Image
-                        source={require('../img/Logo_Transparent.png')}
+                        source={require('../assets/images/Logo_Transparent.png')}
                         style={[
                           styles.packageLogoImage,
                           isDarkMode && { filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.35))' }
@@ -1881,7 +1923,7 @@ export default function HomeScreen() {
                     {/* Logo GS GAYS STATION nhận diện thương hiệu */}
                     <View style={styles.packageLogoContainer}>
                       <Image
-                        source={require('../img/Logo_Transparent.png')}
+                        source={require('../assets/images/Logo_Transparent.png')}
                         style={[
                           styles.packageLogoImage,
                           isDarkMode && { filter: 'drop-shadow(0 2px 8px rgba(0, 136, 255, 0.35))' }
@@ -1956,7 +1998,7 @@ export default function HomeScreen() {
             >
               <View style={styles.navIconContainer}>
                 <Image
-                  source={require('../img/Logo_Transparent.png')}
+                  source={require('../assets/images/Logo_Transparent.png')}
                   style={[
                     styles.navLogoImage,
                     activeTab === 'home'
@@ -3063,6 +3105,61 @@ const styles = StyleSheet.create({
     fontFamily: FONT_SEMIBOLD,
     color: '#0F172A',
     letterSpacing: 0.3,
+  },
+
+  // Đây là code định nghĩa style cho dải thông tin hội viên, hạng thẻ và dịch vụ Add-on đồng bộ MySQL trên thẻ Hợp đồng
+  // Cách code hoạt động: Sử dụng nền trắng #FFFFFF, viền #E2E8F0, màu nhấn #0088FF và fontVariant tabular-nums theo chuẩn Clean Light Mode
+  memberSyncStrip: {
+    marginTop: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+  },
+  memberSyncTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  memberSyncName: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: '700',
+    fontFamily: FONT_SEMIBOLD,
+    color: '#0F172A',
+  },
+  memberSyncTier: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONT_SEMIBOLD,
+    color: '#0088FF',
+  },
+  memberSyncAddonRow: {
+    marginTop: 8,
+    paddingTop: 8,
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  memberSyncAddonName: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '500',
+    fontFamily: FONT_MEDIUM,
+    color: '#64748B',
+  },
+  memberSyncAddonCredits: {
+    fontSize: 12,
+    fontWeight: '700',
+    fontFamily: FONT_SEMIBOLD,
+    color: '#0088FF',
+    fontVariant: ['tabular-nums'],
   },
 
   // 1. Đây là style cho hàng tiêu đề của mục Tiện ích

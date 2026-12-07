@@ -104,7 +104,7 @@ export default function PackageDetailScreen() {
         }]}><View style={styles.packageSummaryTopRow}><View style={[styles.packageLogoBox, {
               backgroundColor: isDarkMode ? '#0F172A' : '#F8FAFC',
               borderColor: isDarkMode ? '#334155' : '#E2E8F0'
-            }]}><Image source={require("../img/Logo_Transparent.png")} style={[styles.packageLogoImage, isDarkMode && {
+            }]}><Image source={require("../assets/images/Logo_Transparent.png")} style={[styles.packageLogoImage, isDarkMode && {
                 filter: 'drop-shadow(0 2px 6px rgba(0, 136, 255, 0.35))'
               }]} resizeMode="contain" /></View><View style={styles.packageDetailsCol}><Text style={[styles.packageNameText, {
                 color: isDarkMode ? '#F8FAFC' : '#0F172A'
