@@ -46,5 +46,5 @@ Thumbs.db
 *.tsbuildinfo
 
 # generated native folders
-/ios
-/android
+ios/
+android/

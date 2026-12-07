@@ -19,6 +19,7 @@
   "author": "Gays Station Team",
   "license": "ISC",
   "dependencies": {
+    "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "highcharts": "^13.1.1",
