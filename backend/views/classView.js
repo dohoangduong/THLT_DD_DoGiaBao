@@ -1309,7 +1309,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
               </div>
               <div style="display: flex; align-items: center; gap: 8px;">
                 <button type="button" class="btn-secondary" id="classCancelBtn" onclick="closeClassModal()">Hủy</button>
-                <button type="submit" class="btn-primary" id="classSubmitBtn">Lưu thay đổi</button>
+                <button type="submit" class="btn-primary" id="classSubmitBtn">Tạo lớp mới</button>
               </div>
             </div>
           </form>
@@ -2399,7 +2399,7 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
           }
 
           document.getElementById('btnDeleteWholeClass').style.display = 'none';
-          document.getElementById('classSubmitBtn').innerText = 'Lưu thay đổi';
+          document.getElementById('classSubmitBtn').innerText = 'Tạo lớp mới';
           openModal('classModal');
         }
         window.openAddClassModal = openAddClassModal;
