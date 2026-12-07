@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, TextInput, TouchableOpacity, ScrollView, SafeAreaView, StatusBar, Platform, Alert } from "react-native";
 import { useFonts, PlusJakartaSans_400Regular, PlusJakartaSans_500Medium, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold } from "@expo-google-fonts/plus-jakarta-sans";
 import { useApp } from "../context/AppContext";
+import ScreenTransitionWrapper from "../components/ScreenTransitionWrapper";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 // 1. Đây là code để nạp hook useApp kết nối trạng thái Giao diện (Sáng/Tối) và Ngôn ngữ (VI/EN) từ AppContext
@@ -44,7 +45,8 @@ export default function ChangePasswordScreen() {
     isDarkMode,
     currentLang,
     colors,
-    t
+    t,
+    changeMemberPassword
   } = useApp();
 
   // ==========================================
@@ -113,7 +115,7 @@ export default function ChangePasswordScreen() {
    *        - Sau khi kiểm tra đạt tất cả điều kiện, thông báo thành công và tự động điều hướng quay lại /account.
    * =========================================================================
    */
-  const handleChangePassword = () => {
+  const handleChangePassword = async () => {
     // 1. Kiểm tra để trống 1 trong 3 ô (TC01)
     if (!oldPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
       setErrorMessage(t('errFillAllPasswords') || 'Vui lòng nhập đầy đủ thông tin mật khẩu');
@@ -146,6 +148,15 @@ export default function ChangePasswordScreen() {
     setErrorMessage('');
     setErrorField('');
 
+    // Đây là code để gửi yêu cầu đổi mật khẩu thực tế xuống Backend MySQL qua AppContext
+    // Cách code hoạt động: Gọi changeMemberPassword bất đồng bộ; nếu mật khẩu cũ sai hoặc có lỗi trả về thông báo cụ thể trên giao diện
+    const res = await changeMemberPassword({ oldPassword, newPassword, confirmPassword });
+    if (!res || !res.success) {
+      setErrorMessage(res?.message || (currentLang === 'en' ? 'Unable to update password' : 'Không thể cập nhật mật khẩu'));
+      setErrorField('old');
+      return;
+    }
+
     // Thông báo thành công và điều hướng về /account (TC05)
     const successMsg = t('changePasswordSuccess') || 'Đổi mật khẩu thành công!';
     if (Platform.OS === 'web') {
@@ -169,7 +180,7 @@ export default function ChangePasswordScreen() {
   };
   return <SafeAreaView style={[styles.safeArea, {
     backgroundColor: isDarkMode ? '#0B1120' : '#F5F6F8'
-  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.screenBg} /><View style={[styles.fixedHeader, {
+  }]}><StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} backgroundColor={colors.screenBg} /><ScreenTransitionWrapper type="sub"><View style={[styles.fixedHeader, {
       backgroundColor: colors.cardBg,
       borderBottomColor: colors.divider
     }]}><TouchableOpacity style={styles.backButton} onPress={handleGoBack} activeOpacity={0.7} hitSlop={{
@@ -223,7 +234,7 @@ export default function ChangePasswordScreen() {
             bottom: 10,
             left: 10,
             right: 10
-          }}><Ionicons name={showConfirmPass ? 'eye-outline' : 'eye-off-outline'} size={20} color="#0088FF" /></TouchableOpacity></View>{!!errorMessage && <View style={styles.errorContainer}><Ionicons name="alert-circle-outline" size={16} color="#EF4444" style={styles.errorIcon} /><Text style={styles.errorText}>{errorMessage}</Text></View>}<TouchableOpacity style={styles.changePasswordButton} activeOpacity={0.85} onPress={handleChangePassword}><Text style={styles.changePasswordButtonText}>{t('changePasswordBtn') || 'Đổi mật khẩu'}</Text></TouchableOpacity></View></ScrollView></SafeAreaView>;
+          }}><Ionicons name={showConfirmPass ? 'eye-outline' : 'eye-off-outline'} size={20} color="#0088FF" /></TouchableOpacity></View>{!!errorMessage && <View style={styles.errorContainer}><Ionicons name="alert-circle-outline" size={16} color="#EF4444" style={styles.errorIcon} /><Text style={styles.errorText}>{errorMessage}</Text></View>}<TouchableOpacity style={styles.changePasswordButton} activeOpacity={0.85} onPress={handleChangePassword}><Text style={styles.changePasswordButtonText}>{t('changePasswordBtn') || 'Đổi mật khẩu'}</Text></TouchableOpacity></View></ScrollView></ScreenTransitionWrapper></SafeAreaView>;
 }
 
 // 1. Đây là code định nghĩa bảng kiểu dáng StyleSheet cho Màn hình Đổi mật khẩu
