@@ -1,23 +1,24 @@
-// Đây là code để tự động xuất bản bản Web App Hội viên vào backend/public/member-app và vận hành hợp nhất trên cổng 3000
-// Cách code hoạt động: Chạy npx expo export --platform web --output-dir backend/public/member-app; khi truyền cờ --dev sẽ tự khởi chạy backend/server.js và theo dõi thư mục mã nguồn App để build lại tự động mỗi khi chỉnh sửa
+// Đây là code để tự động xuất bản bản Web App Hội viên từ frontend/ vào backend/public/member-app và vận hành hợp nhất trên cổng 3000
+// Cách code hoạt động: Chạy npx expo export --platform web --output-dir ../backend/public/member-app tại thư mục frontend/; khi truyền cờ --dev sẽ tự khởi chạy backend/server.js và theo dõi mã nguồn trong frontend/ để build lại tự động
 
 const { spawnSync, spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 
 const rootDir = path.resolve(__dirname, '../..');
+const frontendDir = path.join(rootDir, 'frontend');
 const backendDir = path.resolve(__dirname, '..');
 const outputDir = path.join(backendDir, 'public/member-app');
 const isDev = process.argv.includes('--dev');
 const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
 const nodeCmd = process.execPath;
 
-// Đây là code để biên dịch App Hội viên React Native Web sang thư mục tĩnh của Express
-// Cách code hoạt động: Thực thi expo export đồng bộ và báo trạng thái thành công/thất bại rõ ràng ra màn hình
+// Đây là code để biên dịch App Hội viên React Native Web từ frontend/ sang thư mục tĩnh backend/public/member-app
+// Cách code hoạt động: Thực thi expo export trong thư mục frontend/ và báo trạng thái thành công/thất bại rõ ràng ra màn hình
 function buildMemberWeb() {
-  console.log('[BUILD] Dang xuat ban App Hoi vien Web vao backend/public/member-app...');
-  const res = spawnSync(npxCmd, ['expo', 'export', '--platform', 'web', '--output-dir', 'backend/public/member-app'], {
-    cwd: rootDir,
+  console.log('[BUILD] Dang xuat ban App Hoi vien Web tu frontend/ vao backend/public/member-app...');
+  const res = spawnSync(npxCmd, ['expo', 'export', '--platform', 'web', '--output-dir', '../backend/public/member-app'], {
+    cwd: frontendDir,
     stdio: 'inherit',
     shell: process.platform === 'win32'
   });
@@ -49,7 +50,7 @@ serverProc.on('exit', (code) => {
   process.exit(code || 0);
 });
 
-const watchDirs = ['app', 'components', 'context', 'utils'];
+const watchDirs = ['app', 'components', 'context', 'services', 'utils'];
 let debounceTimer = null;
 let building = false;
 let pendingRebuild = false;
@@ -74,7 +75,7 @@ function triggerDebouncedBuild() {
 }
 
 for (const dirName of watchDirs) {
-  const target = path.join(rootDir, dirName);
+  const target = path.join(frontendDir, dirName);
   if (fs.existsSync(target)) {
     try {
       fs.watch(target, { recursive: true }, (_eventType, filename) => {

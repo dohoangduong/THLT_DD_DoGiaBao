@@ -16,10 +16,34 @@ const PORT = Number(process.env.PORT || 3000);
 const memberAppDir = path.join(__dirname, 'public/member-app');
 const memberIndexHtml = path.join(memberAppDir, 'index.html');
 
-// Cấu hình Middleware cơ bản
-app.use(cors());
+// Đây là code để cấu hình CORS chuẩn cho phép App Hội viên (cổng 8081), Web Quản trị (cổng 3000) và thiết bị LAN gọi API hai chiều kèm cookie/Authorization
+// Cách code hoạt động: Kiểm tra Origin nằm trong danh sách cho phép (localhost:8081, 127.0.0.1:8081, localhost:3000, dải IP mạng nội bộ LAN), bật credentials: true và xử lý đầy đủ preflight OPTIONS
+const ALLOWED_EXACT_ORIGINS = new Set([
+  'http://localhost:8081',
+  'http://127.0.0.1:8081',
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:19006',
+  'http://127.0.0.1:19006'
+]);
+const LAN_ORIGIN_REGEX = /^https?:\/\/(192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3})(:\d+)?$/i;
+const corsOptions = {
+  origin(origin, callback) {
+    if (!origin || ALLOWED_EXACT_ORIGINS.has(origin) || LAN_ORIGIN_REGEX.test(origin)) {
+      return callback(null, true);
+    }
+    return callback(null, false);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'Accept', 'X-Requested-With', 'X-Member-Id']
+};
+
+app.use(cors(corsOptions));
+app.options('*', cors(corsOptions));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use('/assets/images', express.static(path.join(__dirname, 'public/assets/images')));
 app.use('/public', express.static(path.join(__dirname, 'public')));
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -30,7 +54,7 @@ app.use('/assets', express.static(path.join(memberAppDir, 'assets')));
 app.use(express.static(memberAppDir, { index: false }));
 
 // Đây là code để phục vụ thư viện Highcharts 3D cục bộ từ backend/node_modules/highcharts
-// Cách code hoạt động: Ưu tiên nạp Highcharts từ backend/node_modules/highcharts (dự phòng thư mục gốc) để 3 biểu đồ 3D trên /project hiển thị ổn định không phụ thuộc CDN
+// Cách code hoạt động: Nạp trực tiếp từ backend/node_modules/highcharts (dự phòng thư mục gốc hoặc frontend) để 3 biểu đồ 3D trên /project hiển thị ổn định không phụ thuộc CDN
 const backendHighchartsDir = path.join(__dirname, 'node_modules/highcharts');
 const rootHighchartsDir = path.join(__dirname, '../node_modules/highcharts');
 app.use('/vendor/highcharts', express.static(fs.existsSync(backendHighchartsDir) ? backendHighchartsDir : rootHighchartsDir));
@@ -53,13 +77,13 @@ app.use((req, res, next) => {
   next();
 });
 
-// 1. Đây là code để phục vụ các tệp hình ảnh thương hiệu tĩnh và favicon từ thư mục img/ ở gốc dự án
-// 2. Cách code hoạt động: Ánh xạ tuyến đường /img tới thư mục ../img và cung cấp trực tiếp Logo_Transparent.png cho /favicon.ico để hiển thị Logo GS trên tab trình duyệt
-// Test case: TC01 - Hiển thị Logo GS làm favicon trình duyệt
-app.use('/img', express.static(path.join(__dirname, '../img')));
+// Đây là code để phục vụ các tệp hình ảnh thương hiệu tĩnh và favicon từ backend/public/assets/images
+// Cách code hoạt động: Ánh xạ cả tuyến đường /img và /assets/images tới backend/public/assets/images và cung cấp trực tiếp Logo_Transparent.png cho /favicon.ico trên tab trình duyệt & biên bản A4
+const brandImagesDir = path.join(__dirname, 'public/assets/images');
+app.use('/img', express.static(brandImagesDir));
 app.get('/favicon.ico', (req, res) => {
-  const primaryIcon = path.join(__dirname, '../img/Logo_Transparent.png');
-  const fallbackIcon = path.join(__dirname, '../img/Logo.png');
+  const primaryIcon = path.join(brandImagesDir, 'Logo_Transparent.png');
+  const fallbackIcon = path.join(brandImagesDir, 'Logo.png');
   if (fs.existsSync(primaryIcon)) {
     return res.sendFile(primaryIcon);
   }

@@ -58,12 +58,11 @@ const {
   getUserFromRequest,
   createSession,
   destroySession,
-  createMemberSession,
   getMemberSession,
-  destroyMemberSession,
   requireApiAuth,
   enforceApiRBAC
 } = require('../utils/auth');
+const authController = require('../controllers/authController');
 
 // Đây là code để chuẩn hóa phản hồi lỗi JSON cho mọi route API trên Node.js + MySQL
 // Cách code hoạt động: Trả về HTTP 503 kèm thông báo tiếng Việt chuẩn nếu mất kết nối MySQL XAMPP, hoặc HTTP 400/401/403/404 kèm field nếu lỗi nghiệp vụ mà không làm sập máy chủ
@@ -102,12 +101,16 @@ function resolveActiveMemberId(req) {
 // 0. NHÓM API XÁC THỰC QUẢN TRỊ & HỘI VIÊN (AUTH API)
 // ==================================================================================
 
-// Đây là code để xử lý Đăng nhập Web Quản trị (POST /api/auth/login) trực tiếp từ bảng staff_accounts MySQL
-// Cách code hoạt động: Kiểm tra tài khoản/mật khẩu scrypt trên MySQL, sinh sessionToken gắn SERVER_BOOT_ID và lưu cookie HttpOnly
+// Đây là code để xử lý Đăng nhập Web Quản trị (POST /api/auth/login) và hỗ trợ chuyển tiếp Đăng nhập Hội viên nếu truyền identifier/phoneNumber/email
+// Cách code hoạt động: Nếu có username thì xác thực tài khoản quản trị staff_accounts; nếu truyền identifier/phoneNumber/email thì chuyển cho authController.loginMember xác thực hội viên MySQL
 router.post('/auth/login', async (req, res) => {
   try {
-    const username = (req.body.username || '').toString().trim().toLowerCase();
-    const password = (req.body.password || '').toString().trim();
+    const body = req.body || {};
+    if (!body.username && (body.identifier || body.phoneNumber || body.phone || body.email)) {
+      return authController.loginMember(req, res, handleApiError);
+    }
+    const username = (body.username || '').toString().trim().toLowerCase();
+    const password = (body.password || '').toString().trim();
     const result = await authenticateAsync(username, password);
 
     if (!result.success) {
@@ -142,6 +145,10 @@ router.post('/auth/login', async (req, res) => {
     return handleApiError(res, error, 'Lỗi máy chủ khi đăng nhập');
   }
 });
+
+// Đây là code để cung cấp endpoint Đăng nhập riêng cho App Hội viên (POST /api/auth/member-login)
+// Cách code hoạt động: Gọi thẳng authController.loginMember để xác thực hội viên qua MySQL và cấp Bearer token
+router.post('/auth/member-login', (req, res) => authController.loginMember(req, res, handleApiError));
 
 // Đây là code để xử lý Đăng xuất Web Quản trị (POST /api/auth/logout)
 // Cách code hoạt động: Hủy phiên trong activeSessions và xóa sạch cookie phiên
@@ -182,57 +189,22 @@ router.get('/auth/me', (req, res) => {
   });
 });
 
-// Đây là code để xử lý Đăng nhập từ cổng Hội viên (/login -> POST /api/user/login)
-// Cách code hoạt động: Xác thực SĐT hoặc Email & mật khẩu hash scrypt trên bảng members MySQL (chặn tài khoản chưa kích hoạt) và cấp cookie gs_member_session
-router.post('/user/login', async (req, res) => {
-  try {
-    const { phoneNumber, account, email, password } = req.body || {};
-    const member = await authenticateMemberTx(phoneNumber || account || email, password);
-    const token = createMemberSession(member);
-    res.clearCookie('gs_member_logged_out', { path: '/' });
-    res.cookie('gs_member_session', token, {
-      path: '/',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-      httpOnly: true,
-      sameSite: 'Lax'
-    });
-    return res.status(200).json({
-      success: true,
-      message: 'Đăng nhập thành công!',
-      data: member
-    });
-  } catch (error) {
-    return handleApiError(res, error, 'Lỗi máy chủ khi đăng nhập');
-  }
-});
+// Đây là code để xử lý Đăng nhập từ App Hội viên (/login -> POST /api/user/login hoặc POST /api/member/login)
+// Cách code hoạt động: Chuyển về authController.loginMember để xác thực SĐT/Email & mật khẩu từ bảng members MySQL và cấp Bearer token + cookie
+router.post('/user/login', (req, res) => authController.loginMember(req, res, handleApiError));
+router.post('/member/login', (req, res) => authController.loginMember(req, res, handleApiError));
 
 // Đây là code để xử lý Kích hoạt tài khoản App từ hồ sơ hội viên đã tạo tại quầy (/register -> POST /api/user/register)
-// Cách code hoạt động: Đối chiếu chi nhánh + SĐT với hồ sơ có sẵn trong MySQL, từ chối nếu chưa có hồ sơ tại quầy hoặc sai chi nhánh hoặc đã kích hoạt trước đó, chỉ cập nhật UPDATE mật khẩu băm scrypt và đánh dấu has_app_account=1
-router.post('/user/register', async (req, res) => {
-  try {
-    const activatedUser = await activateMemberAppAccountTx(req.body || {});
-    return res.status(200).json({
-      success: true,
-      message: 'Kích hoạt tài khoản App thành công! Vui lòng đăng nhập bằng mật khẩu vừa tạo.',
-      data: activatedUser
-    });
-  } catch (error) {
-    return handleApiError(res, error, 'Lỗi máy chủ khi kích hoạt tài khoản App');
-  }
-});
+// Cách code hoạt động: Chuyển về authController.registerMember để đối chiếu chi nhánh + SĐT trên MySQL và cập nhật mật khẩu bcryptjs
+router.post('/user/register', (req, res) => authController.registerMember(req, res, handleApiError));
 
 // ==================================================================================
 // 0B. NHÓM API DÀNH CHO CỔNG HỘI VIÊN THUẦN NODE.JS (/home & /api/member/*)
 // ==================================================================================
 
-// Đây là code để đăng xuất phiên Hội viên và chuyển về trang /login
-// Cách code hoạt động: Xóa cookie gs_member_session và đánh dấu gs_member_logged_out=1
-router.post('/member/logout', (req, res) => {
-  destroyMemberSession(req.cookies?.gs_member_session);
-  res.clearCookie('gs_member_session', { path: '/' });
-  res.cookie('gs_member_logged_out', '1', { path: '/', sameSite: 'Lax' });
-  return res.status(200).json({ success: true, redirect: '/login' });
-});
+// Đây là code để đăng xuất phiên Hội viên và thu hồi token/cookie phiên
+// Cách code hoạt động: Gọi authController.logoutMember để thu hồi Bearer token và xóa cookie gs_member_session
+router.post('/member/logout', (req, res) => authController.logoutMember(req, res));
 
 // Đây là code để cung cấp toàn bộ dữ liệu thời gian thực từ MySQL cho giao diện Hội viên (/home)
 // Cách code hoạt động: Đọc MySQL snapshot và trả về thông tin hội viên (kèm currentMembership & memberAddons sau nâng hạng), danh mục 4 nhóm gói tập cùng perks_json, hợp đồng ưu tiên ACTIVE lên đầu, lớp học, lịch hẹn, voucher, chi nhánh và thông báo
@@ -244,8 +216,13 @@ router.get('/member/bootstrap', async (req, res) => {
     const memberNotifs = db.notifications.filter((n) => !n.targetMemberId || (member && n.targetMemberId === member.id));
     const unreadCount = memberNotifs.filter((n) => !n.isRead).length;
 
+    const primaryContractId = member?.currentMembership?.contractId || null;
     const rawMemberContracts = member ? db.contracts.filter((c) => c.memberId === member.id) : [];
     const sortedMemberContracts = [...rawMemberContracts].sort((a, b) => {
+      if (primaryContractId) {
+        if (a.id === primaryContractId && b.id !== primaryContractId) return -1;
+        if (b.id === primaryContractId && a.id !== primaryContractId) return 1;
+      }
       const score = (ct) => {
         if (ct.status === 'ACTIVE') return 4;
         if (ct.status === 'PENDING_PAYMENT') return 3;
