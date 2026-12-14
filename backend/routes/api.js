@@ -63,6 +63,7 @@ const {
   enforceApiRBAC
 } = require('../utils/auth');
 const authController = require('../controllers/authController');
+const { recordAuditLog, listAuditLogs } = require('../utils/auditLog');
 
 // Đây là code để chuẩn hóa phản hồi lỗi JSON cho mọi route API trên Node.js + MySQL
 // Cách code hoạt động: Trả về HTTP 503 kèm thông báo tiếng Việt chuẩn nếu mất kết nối MySQL XAMPP, hoặc HTTP 400/401/403/404 kèm field nếu lỗi nghiệp vụ mà không làm sập máy chủ
@@ -531,6 +532,76 @@ router.get('/health', async (_req, res) => {
   });
 });
 
+// Đây là code để lấy danh sách lịch sử chỉnh sửa gần nhất từ MySQL theo phân quyền RBAC
+// Cách code hoạt động: Xác thực phiên qua requireApiAuth, gọi listAuditLogs(limit, currentUser) để Admin/Quản lý xem toàn bộ và Nhân viên ca chỉ xem thao tác của chính mình
+router.get('/audit-logs', requireApiAuth, async (req, res) => {
+  try {
+    const limit = Math.min(Math.max(1, Number(req.query.limit) || 10), 50);
+    const logs = await listAuditLogs({ limit, currentUser: req.currentUser });
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    return res.status(200).json({
+      success: true,
+      total: logs.length,
+      data: logs
+    });
+  } catch (error) {
+    return handleApiError(res, error, 'Không thể tải lịch sử chỉnh sửa từ MySQL');
+  }
+});
+
+// Đây là code để tự động ghi nhận lịch sử chỉnh sửa (audit_logs) cho toàn bộ thao tác Tạo/Sửa/Xóa/Nâng hạng/Chốt ca trên API Quản trị
+// Cách code hoạt động: Gắn sự kiện res.on('finish') cho các yêu cầu POST/PUT/PATCH/DELETE thành công (2xx), tổng hợp mô tả tiếng Việt ngắn gọn và gọi recordAuditLog bọc try/catch an toàn
+function buildAuditDescriptor(req) {
+  const p = String(req.path || '');
+  const m = String(req.method || '').toUpperCase();
+  const body = req.body || {};
+  const label = body.fullName || body.name || body.title || body.code || body.packageName || body.memberName || '';
+  const suffix = label ? ` ${String(label).trim()}` : '';
+
+  if (p.startsWith('/users') || p.startsWith('/members')) {
+    if (p.includes('/toggle-lock')) return { actionType: 'DELETE', moduleName: 'Hội viên', summary: `Thay đổi trạng thái khóa/mở khóa hội viên${suffix}` };
+    if (m === 'POST') return { actionType: 'CREATE', moduleName: 'Hội viên', summary: `Tiếp nhận hồ sơ hội viên mới${suffix}` };
+    if (m === 'PUT' || m === 'PATCH') return { actionType: 'UPDATE', moduleName: 'Hội viên', summary: `Cập nhật thông tin hội viên${suffix}` };
+    if (m === 'DELETE') return { actionType: 'DELETE', moduleName: 'Hội viên', summary: `Xóa hồ sơ hội viên${suffix}` };
+  }
+  if (p.startsWith('/packages')) {
+    if (p.includes('/toggle-status')) return { actionType: 'UPDATE', moduleName: 'Gói tập & Dịch vụ', summary: `Thay đổi trạng thái mở bán gói tập${suffix}` };
+    if (m === 'POST') return { actionType: 'CREATE', moduleName: 'Gói tập & Dịch vụ', summary: `Thêm mới gói tập${suffix}` };
+    if (m === 'PUT' || m === 'PATCH') return { actionType: 'UPDATE', moduleName: 'Gói tập & Dịch vụ', summary: `Chỉnh sửa gói tập${suffix}` };
+    if (m === 'DELETE') return { actionType: 'DELETE', moduleName: 'Gói tập & Dịch vụ', summary: `Xóa gói tập khỏi danh mục${suffix}` };
+  }
+  if (p.startsWith('/contracts')) {
+    if (p.includes('/upgrade')) return { actionType: 'UPGRADE', moduleName: 'Hợp đồng & Công nợ', summary: `Nâng hạng thẻ hợp đồng${suffix}` };
+    if (m === 'POST') return { actionType: 'CREATE', moduleName: 'Hợp đồng & Công nợ', summary: `Tạo hợp đồng hội viên mới${suffix}` };
+    if (m === 'PUT' || m === 'PATCH') return { actionType: 'UPDATE', moduleName: 'Hợp đồng & Công nợ', summary: `Cập nhật hợp đồng${suffix}` };
+    if (m === 'DELETE') return { actionType: 'DELETE', moduleName: 'Hợp đồng & Công nợ', summary: `Xóa hợp đồng${suffix}` };
+  }
+  if (p.startsWith('/member-addons')) {
+    if (p.includes('/use')) return { actionType: 'UPDATE', moduleName: 'Hội viên', summary: `Ghi nhận sử dụng 1 lượt dịch vụ Add-on` };
+    if (m === 'POST') return { actionType: 'CREATE', moduleName: 'Hội viên', summary: `Kích hoạt dịch vụ Add-on cho hội viên` };
+  }
+  if (p.startsWith('/classes')) {
+    if (p.includes('/schedule') || p.includes('/sessions')) return { actionType: 'UPDATE', moduleName: 'Lịch lớp & HLV', summary: `Cập nhật lịch học lớp${suffix}` };
+    if (m === 'POST') return { actionType: 'CREATE', moduleName: 'Lịch lớp & HLV', summary: `Tạo mới lớp học${suffix}` };
+    if (m === 'PUT' || m === 'PATCH') return { actionType: 'UPDATE', moduleName: 'Lịch lớp & HLV', summary: `Cập nhật thông tin lớp học${suffix}` };
+    if (m === 'DELETE') return { actionType: 'DELETE', moduleName: 'Lịch lớp & HLV', summary: `Xóa lớp học hoặc buổi tập${suffix}` };
+  }
+  if (p.startsWith('/handovers')) {
+    if (m === 'POST') return { actionType: 'PAYMENT', moduleName: 'Giao ca & Sổ quỹ', summary: `Chốt sổ quỹ và bàn giao ca trực` };
+  }
+  if (p.startsWith('/vouchers')) {
+    if (m === 'POST') return { actionType: 'CREATE', moduleName: 'Ưu đãi', summary: `Tạo mới mã ưu đãi${suffix}` };
+    if (m === 'PUT' || m === 'PATCH') return { actionType: 'UPDATE', moduleName: 'Ưu đãi', summary: `Cập nhật mã ưu đãi${suffix}` };
+    if (m === 'DELETE') return { actionType: 'DELETE', moduleName: 'Ưu đãi', summary: `Xóa mã ưu đãi${suffix}` };
+  }
+  if (p.startsWith('/branches') || p.startsWith('/notifications')) {
+    if (p.startsWith('/notifications') && m === 'POST') return { actionType: 'CREATE', moduleName: 'Chi nhánh & Thông báo', summary: `Phát thông báo hệ thống${suffix}` };
+    if (m === 'PUT' || m === 'PATCH') return { actionType: 'UPDATE', moduleName: 'Chi nhánh & Thông báo', summary: `Cập nhật thông tin chi nhánh${suffix}` };
+    if (m === 'DELETE') return { actionType: 'DELETE', moduleName: 'Chi nhánh & Thông báo', summary: `Xóa bản ghi chi nhánh/thông báo${suffix}` };
+  }
+  return null;
+}
+
 // Áp dụng middleware xác thực & phân quyền RBAC bắt buộc cho các nhóm API Quản trị, giữ nguyên req.path gốc và để đường dẫn /api/* không tồn tại đi tới phản hồi 404 JSON chuẩn
 const ADMIN_API_PREFIXES = ['/users', '/members', '/member-addons', '/packages', '/contracts', '/vouchers', '/classes', '/bookings', '/branches', '/notifications', '/dashboard', '/handovers'];
 router.use((req, res, next) => {
@@ -540,7 +611,26 @@ router.use((req, res, next) => {
   }
   return requireApiAuth(req, res, (authErr) => {
     if (authErr) return next(authErr);
-    return enforceApiRBAC(req, res, next);
+    return enforceApiRBAC(req, res, (rbacErr) => {
+      if (rbacErr) return next(rbacErr);
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(req.method || '').toUpperCase())) {
+        res.on('finish', () => {
+          if (res.statusCode >= 200 && res.statusCode < 300) {
+            const desc = buildAuditDescriptor(req);
+            if (desc) {
+              recordAuditLog({
+                actorName: req.currentUser?.fullName || 'Admin',
+                actorRole: req.currentUser?.role || 'SUPER_ADMIN',
+                actionType: desc.actionType,
+                moduleName: desc.moduleName,
+                summary: desc.summary
+              });
+            }
+          }
+        });
+      }
+      return next();
+    });
   });
 });
 

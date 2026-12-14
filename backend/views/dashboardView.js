@@ -310,7 +310,7 @@ function renderDashboardPage(data) {
       <span class="kpi-icon-box" style="background: #EBF5FF; color: #0088FF;"></span>
     </div>
 
-    <div class="kpi-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+    <div class="kpi-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px;">
       <div class="kpi-card" style="border-radius: 14px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <p style="font-size: 12.5px; font-weight: 500; color: #64748B; margin: 0 0 6px;">Doanh thu thực thu</p>
         <h3 class="value" id="kpiRevenueValue" style="font-size: 26px; font-weight: 700; color: #0F172A; letter-spacing: -0.02em; line-height: 1.2; font-family: var(--font-sans); font-variant-numeric: tabular-nums; margin: 0;">
@@ -344,7 +344,7 @@ function renderDashboardPage(data) {
       </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1.75fr 1fr; gap: 18px; margin-bottom: 20px;">
+    <div class="dashboard-charts-row" style="display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 18px; margin-bottom: 20px;">
       <div class="dashboard-chart-card">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
@@ -389,7 +389,7 @@ function renderDashboardPage(data) {
       </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px;">
+    <div class="dashboard-bottom-row" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;">
       <div class="dashboard-chart-card" style="margin-bottom: 0;">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
