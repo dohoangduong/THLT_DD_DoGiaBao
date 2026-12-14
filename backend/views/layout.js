@@ -1539,6 +1539,90 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       stroke-width: 2;
     }
 
+    .action-bar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 1.75;
+      pointer-events: none;
+    }
+
+    .icon-btn:hover:not(:disabled):not(.is-disabled) {
+      background: #F1F5F9;
+      color: #0F172A;
+      border-color: #E2E8F0;
+    }
+
+    .icon-btn--primary:hover:not(:disabled):not(.is-disabled) {
+      background: #F0F7FF;
+      color: #0088FF;
+      border-color: #DBEAFE;
+    }
+
+    .icon-btn--danger:hover:not(:disabled):not(.is-disabled) {
+      background: #FEF2F2;
+      color: #DC2626;
+      border-color: #FECACA;
+    }
+
+    .icon-btn:disabled,
+    .icon-btn.is-disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      background: transparent;
+      border-color: transparent;
+      color: #94A3B8;
+    }
+
+    .pg-num-static {
+      min-width: 30px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: #64748B;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .pg-num-static:hover:not(.is-active) {
+      color: #0F172A;
+    }
+
+    .pg-num-static.is-active {
+      background: #0088FF;
+      color: #FFFFFF;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0, 136, 255, 0.28);
+    }
+
     
     .table-pagination-footer,
     .pagination-bar {
@@ -2370,6 +2454,57 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     
+    // Đây là code để kết xuất thanh phân trang chuẩn bo tròn thống nhất giữa /project/user, /project/packages và /project/contracts
+    // Cách code hoạt động: Hiển thị tổng số bản ghi bên trái, cụm nút mũi tên lùi/tiến và dải số trang bo tròn nền #0088FF cho trang hiện tại bên phải
+    function renderStandardPaginationBar(containerEl, opts) {
+      if (!containerEl || !opts) return;
+      const totalItems = Number(opts.totalItems || 0);
+      const perPage = Math.max(1, Number(opts.perPage || 6));
+      const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+      const currentPage = Math.min(Math.max(1, Number(opts.currentPage || 1)), totalPages);
+      const itemLabel = opts.itemLabel || 'bản ghi';
+      const fnName = opts.onPageFnName || '';
+
+      containerEl.className = 'pagination-bar';
+      containerEl.removeAttribute('style');
+
+      if (totalItems === 0) {
+        containerEl.innerHTML =
+          '<div class="pagination-left"><span class="pagination-info-text" style="font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> ' + itemLabel + '</span></div>' +
+          '<div class="pagination-right"></div>';
+        return;
+      }
+
+      const startIdx = (currentPage - 1) * perPage + 1;
+      const endIdx = Math.min(currentPage * perPage, totalItems);
+      const prevDisabled = currentPage <= 1 ? 'disabled' : '';
+      const nextDisabled = currentPage >= totalPages ? 'disabled' : '';
+      const prevClick = currentPage > 1 && fnName ? ' onclick="' + fnName + '(' + (currentPage - 1) + ')"' : '';
+      const nextClick = currentPage < totalPages && fnName ? ' onclick="' + fnName + '(' + (currentPage + 1) + ')"' : '';
+
+      let numsHtml = '';
+      for (let p = 1; p <= totalPages; p++) {
+        const isAct = p === currentPage;
+        const clickAttr = fnName ? ' onclick="' + fnName + '(' + p + ')"' : '';
+        numsHtml += '<button type="button" class="pg-num-static' + (isAct ? ' is-active' : '') + '"' + clickAttr + '>' + p + '</button>';
+      }
+
+      containerEl.innerHTML =
+        '<div class="pagination-left">' +
+          '<span class="pagination-info-text" style="font-variant-numeric: tabular-nums;">Hiển thị <b>' + startIdx + ' - ' + endIdx + '</b> trên tổng số <b>' + totalItems + '</b> ' + itemLabel + '</span>' +
+        '</div>' +
+        '<div class="pagination-right">' +
+          '<button type="button" class="pg-btn" title="Trang trước" ' + prevDisabled + prevClick + '>' +
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+          '</button>' +
+          '<div class="page-numbers-track">' + numsHtml + '</div>' +
+          '<button type="button" class="pg-btn" title="Trang sau" ' + nextDisabled + nextClick + '>' +
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+          '</button>' +
+        '</div>';
+    }
+    window.renderStandardPaginationBar = renderStandardPaginationBar;
+
     function initTablePagination(tableSelector, rowsPerPage = 5, label = '') {
       const table = typeof tableSelector === 'string' ? document.querySelector(tableSelector) : tableSelector;
       if (!table || table.getAttribute('data-custom-pagination') === 'true') return;

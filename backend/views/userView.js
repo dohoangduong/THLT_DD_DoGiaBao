@@ -661,8 +661,8 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
   const packages = Array.isArray(extra.packages) ? extra.packages : [];
   const memberAddons = Array.isArray(extra.memberAddons) ? extra.memberAddons : [];
 
-  // Đây là code để định nghĩa CSS Clean Light Mode cho bảng #userTable, chống tràn ngang khi mở Sidebar (260px) và căn thẳng hàng dọc 4 nút thao tác
-  // Cách code hoạt động: Dùng table-layout: fixed với độ rộng tính toán khớp 100% khung thẻ, cắt chữ gọn bằng text-overflow: ellipsis kèm title tooltip, và cố định kích thước cụm nút .user-action-group
+  // Đây là code để định nghĩa CSS Clean Light Mode cho bảng #userTable, tối ưu độ rộng 7 cột với cụm 4 nút icon tối giản (.action-bar / .icon-btn) chống tràn ngang khi mở Sidebar
+  // Cách code hoạt động: Dùng table-layout: fixed với 3 cột cuối cố định (108px, 112px, 156px) và 4 cột văn bản co giãn bằng calc() kèm text-overflow: ellipsis
   const statusStyles = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
@@ -680,68 +680,25 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
       }
       #userTable th:first-child,
       #userTable td:first-child {
-        padding-left: 14px;
+        padding-left: 16px;
       }
       #userTable th:last-child,
       #userTable td:last-child {
-        padding-right: 14px;
+        padding-right: 16px;
       }
-      #userTable .col-member { width: calc((100% - 464px) * 0.26); }
-      #userTable .col-contact { width: calc((100% - 464px) * 0.28); }
-      #userTable .col-package { width: calc((100% - 464px) * 0.24); }
-      #userTable .col-branch { width: calc((100% - 464px) * 0.22); }
+      #userTable .col-member { width: calc((100% - 376px) * 0.25); }
+      #userTable .col-contact { width: calc((100% - 376px) * 0.27); }
+      #userTable .col-package { width: calc((100% - 376px) * 0.24); }
+      #userTable .col-branch { width: calc((100% - 376px) * 0.24); }
       #userTable .col-app { width: 108px; }
       #userTable .col-status { width: 112px; }
-      #userTable .col-actions { width: 244px; text-align: right; }
+      #userTable .col-actions { width: 156px; text-align: right; }
       .user-cell-ellipsis {
         display: block;
         max-width: 100%;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-      }
-      .user-action-group {
-        display: inline-flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 5px;
-        white-space: nowrap;
-      }
-      .btn-member-svc {
-        background: #EBF5FF;
-        border: 1px solid #BAE6FD;
-        border-radius: 6px;
-        padding: 5px 8px;
-        font-size: 11.5px;
-        font-weight: 700;
-        color: #0088FF;
-        cursor: pointer;
-        white-space: nowrap;
-        flex-shrink: 0;
-        line-height: 1.25;
-        transition: background-color 0.16s ease, border-color 0.16s ease;
-      }
-      .btn-member-svc:hover {
-        background: #DBEAFE;
-        border-color: #93C5FD;
-      }
-      #userTable .btn-icon {
-        width: 28px;
-        height: 28px;
-        flex-shrink: 0;
-      }
-      #userTable .btn-icon.is-disabled,
-      #userTable .btn-icon:disabled {
-        opacity: 0.4;
-        cursor: not-allowed;
-        pointer-events: auto;
-      }
-      #userTable .btn-icon.is-disabled:hover,
-      #userTable .btn-icon:disabled:hover {
-        background: #F8FAFC;
-        color: var(--text-dim);
-        border-color: var(--border-color);
-        transform: none;
       }
       .user-status-plain {
         display: inline-flex;
@@ -762,9 +719,9 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
         flex-shrink: 0;
         display: inline-block;
       }
-      @media (max-width: 1200px) {
+      @media (max-width: 1150px) {
         #userTable {
-          min-width: 980px;
+          min-width: 920px;
         }
       }
     </style>
@@ -862,26 +819,30 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
                   </span>
                 </td>
                 <td class="col-actions" style="white-space: nowrap;">
-                  <div class="user-action-group">
-                    <button type="button" class="btn-member-svc" data-uid="${escapeAttr(u.id)}" onclick="openMemberServicesModalById(this.getAttribute(&quot;data-uid&quot;))">
-                      Dịch vụ &amp; Nâng hạng
+                  <div class="action-bar">
+                    <button type="button" class="icon-btn icon-btn--primary" title="Dịch vụ &amp; Nâng hạng" aria-label="Dịch vụ &amp; Nâng hạng" data-uid="${escapeAttr(u.id)}" onclick="openMemberServicesModalById(this.getAttribute(&quot;data-uid&quot;))">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                        <polyline points="2 17 12 22 22 17"></polyline>
+                        <polyline points="2 12 12 17 22 12"></polyline>
+                      </svg>
                     </button>
                     ${isStaff ? '' : `
-                      <button type="button" class="btn-icon edit" title="Chỉnh sửa thông tin hồ sơ" data-uid="${escapeAttr(u.id)}" onclick="openEditUserById(this.getAttribute(&quot;data-uid&quot;))">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                      <button type="button" class="icon-btn" title="Chỉnh sửa hội viên" aria-label="Chỉnh sửa hội viên" data-uid="${escapeAttr(u.id)}" onclick="openEditUserById(this.getAttribute(&quot;data-uid&quot;))">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                         </svg>
                       </button>
-                      <button type="button" class="btn-icon lock ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể khóa tài khoản Quản trị viên Master' : (u.status === 'active' ? 'Tạm khóa thẻ' : 'Mở khóa thẻ')}" data-uid="${escapeAttr(u.id)}" ${isProtectedMaster ? '' : 'onclick="toggleLockUser(this.getAttribute(&quot;data-uid&quot;))"'}>
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                      <button type="button" class="icon-btn ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể khóa tài khoản Quản trị viên Master' : (u.status === 'active' ? 'Khóa tài khoản hội viên' : 'Mở khóa tài khoản hội viên')}" aria-label="${isProtectedMaster ? 'Không thể khóa tài khoản Quản trị viên Master' : (u.status === 'active' ? 'Khóa tài khoản hội viên' : 'Mở khóa tài khoản hội viên')}" data-uid="${escapeAttr(u.id)}" ${isProtectedMaster ? '' : 'onclick="toggleLockUser(this.getAttribute(&quot;data-uid&quot;))"'}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                           <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
                           <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
                         </svg>
                       </button>
                       ${isAdmin ? `
-                        <button type="button" class="btn-icon delete ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể xóa tài khoản Quản trị viên Master' : 'Xóa hồ sơ hội viên'}" ${isProtectedMaster ? '' : `onclick="deleteUserPrompt(&quot;${escapeAttr(u.id)}&quot;, &quot;${escapeAttr(u.fullName)}&quot;)"`}>
-                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                        <button type="button" class="icon-btn icon-btn--danger ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể xóa tài khoản Quản trị viên Master' : 'Xóa hội viên'}" aria-label="${isProtectedMaster ? 'Không thể xóa tài khoản Quản trị viên Master' : 'Xóa hội viên'}" ${isProtectedMaster ? '' : `onclick="deleteUserPrompt(&quot;${escapeAttr(u.id)}&quot;, &quot;${escapeAttr(u.fullName)}&quot;)"`}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                             <polyline points="3 6 5 6 21 6"></polyline>
                             <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                           </svg>

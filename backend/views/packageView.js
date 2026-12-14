@@ -406,50 +406,49 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
                 ? '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #0F172A; white-space: nowrap;"><span style="width: 6px; height: 6px; border-radius: 50%; background: #16A34A; display: inline-block;"></span>Đang mở bán</span>'
                 : '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #64748B; white-space: nowrap;"><span style="width: 6px; height: 6px; border-radius: 50%; background: #94A3B8; display: inline-block;"></span>Ngưng bán</span>';
 
-              const toggleLabel = p.isActive ? 'Tạm ngưng' : 'Mở bán';
+              // Đây là code để kết xuất 4 nút icon tối giản (Xem chi tiết, Sửa, Tạm ngưng/Mở bán, Xóa) thẳng hàng trong cột Thao tác của bảng Gói tập
+              // Cách code hoạt động: Dùng chung hệ thống .action-bar và .icon-btn (30x30px nền trong suốt) kèm tooltip tiếng Việt cho từng nút
+              const toggleTitle = p.isActive ? 'Tạm ngưng bán' : 'Mở bán lại';
+              const toggleSvg = p.isActive
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+              const eyeBtnHtml = '<button type="button" class="icon-btn icon-btn--primary" title="Xem chi tiết gói" aria-label="Xem chi tiết gói" data-pkg-id="' + esc(p.id) + '" onclick="openPkgDetailById(this.getAttribute(&quot;data-pkg-id&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>';
               const actionHtml = CAN_MANAGE
-                ? '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;">' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="openPkgDetailById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #334155; cursor: pointer;">Chi tiết</button>' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="openEditPackageById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #0088FF; cursor: pointer;">Sửa</button>' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="togglePackageStatusById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer;">' + toggleLabel + '</button>' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="deletePackageById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #FECACA; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #DC2626; cursor: pointer;">Xóa</button>' +
+                ? '<div class="action-bar">' +
+                    eyeBtnHtml +
+                    '<button type="button" class="icon-btn" title="Chỉnh sửa gói" aria-label="Chỉnh sửa gói" data-pkg-id="' + esc(p.id) + '" onclick="openEditPackageById(this.getAttribute(&quot;data-pkg-id&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>' +
+                    '<button type="button" class="icon-btn" title="' + toggleTitle + '" aria-label="' + toggleTitle + '" data-pkg-id="' + esc(p.id) + '" onclick="togglePackageStatusById(this.getAttribute(&quot;data-pkg-id&quot;))">' + toggleSvg + '</button>' +
+                    '<button type="button" class="icon-btn icon-btn--danger" title="Xóa gói" aria-label="Xóa gói" data-pkg-id="' + esc(p.id) + '" onclick="deletePackageById(this.getAttribute(&quot;data-pkg-id&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>' +
                   '</div>'
-                : '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;">' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="openPkgDetailById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: #0088FF; cursor: pointer;">Xem chi tiết</button>' +
-                  '</div>';
+                : '<div class="action-bar">' + eyeBtnHtml + '</div>';
 
               return '<tr data-id="' + esc(p.id) + '">' +
-                '<td>' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13.5px;">' + esc(p.name) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 1px;">' + esc(p.code) + '</div>' +
+                '<td class="col-pkg-name">' +
+                  '<div class="pkg-cell-ellipsis" style="font-weight: 700; color: #0F172A; font-size: 13px;" title="' + esc(p.name) + '">' + esc(p.name) + '</div>' +
+                  '<div class="pkg-cell-ellipsis" style="font-size: 11px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 1px;" title="' + esc(p.code) + '">' + esc(p.code) + '</div>' +
                   tierHtml +
                 '</td>' +
-                '<td><span style="color: #334155; font-weight: 600; font-size: 12.5px; white-space: nowrap;">' + esc(getCategoryText(p.category)) + '</span></td>' +
-                '<td style="font-size: 12.5px; color: #0F172A; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">' + esc(p.durationText) + '</td>' +
-                '<td style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: #0088FF; font-size: 13.5px; white-space: nowrap;">' + esc(fmtVnd(p.price)) + '</td>' +
-                '<td style="max-width: 280px;">' +
-                  '<div title="' + esc(summaryText) + '" style="max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: #475569;">' + esc(summaryText) + '</div>' +
+                '<td class="col-pkg-cat"><span class="pkg-cell-ellipsis" style="color: #334155; font-weight: 600; font-size: 12px;" title="' + esc(getCategoryText(p.category)) + '">' + esc(getCategoryText(p.category)) + '</span></td>' +
+                '<td class="col-pkg-dur" style="font-size: 12px; color: #0F172A; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">' + esc(p.durationText) + '</td>' +
+                '<td class="col-pkg-price" style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: #0088FF; font-size: 13px; white-space: nowrap;">' + esc(fmtVnd(p.price)) + '</td>' +
+                '<td class="col-pkg-perks">' +
+                  '<div class="pkg-cell-ellipsis" title="' + esc(summaryText) + '" style="font-size: 12px; color: #475569;">' + esc(summaryText) + '</div>' +
                 '</td>' +
-                '<td>' + statusHtml + '</td>' +
-                '<td style="text-align: right; white-space: nowrap;">' + actionHtml + '</td>' +
+                '<td class="col-pkg-status">' + statusHtml + '</td>' +
+                '<td class="col-pkg-actions" style="text-align: right; white-space: nowrap;">' + actionHtml + '</td>' +
               '</tr>';
             }).join('');
           }
 
           const pgBar = document.getElementById('pkgCustomPagination');
-          if (pgBar) {
-            if (matched.length === 0) {
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> gói tập</div><div></div>';
-            } else if (matched.length <= perPage) {
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>1 - ' + matched.length + '</b> trên tổng số <b>' + matched.length + '</b> gói tập</div><div></div>';
-            } else {
-              let btns = '';
-              for (let p = 1; p <= totalPages; p++) {
-                const isAct = p === currentPage;
-                btns += '<button type="button" onclick="goPkgPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;">' + p + '</button>';
-              }
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên tổng số <b>' + matched.length + '</b> gói tập</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
-            }
+          if (pgBar && typeof window.renderStandardPaginationBar === 'function') {
+            window.renderStandardPaginationBar(pgBar, {
+              totalItems: matched.length,
+              currentPage: currentPage,
+              perPage: perPage,
+              itemLabel: 'gói tập',
+              onPageFnName: 'goPkgPage'
+            });
           }
         }
 
@@ -916,12 +915,38 @@ function renderPackagePage(packages = [], currentUser = null) {
     </div>
   `;
 
+  // Đây là code để cấu hình CSS chống che breadcrumb và chống tràn ngang bảng #packageTable khi mở rộng Sidebar (260px)
+  // Cách code hoạt động: Thêm khoảng đệm trên cho .admin-main/.breadcrumb-row, dùng table-layout: fixed với 5 cột ngắn cố định và 2 cột văn bản dài co giãn bằng calc() kèm ellipsis
   const content = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
-      #packageTable td { padding: 13px 16px; vertical-align: middle; }
-      @media (max-width: 1100px) {
+      .admin-main { padding-top: 28px !important; }
+      .breadcrumb-row { margin-top: 4px; padding-top: 2px; }
+      .pkg-table-container { width: 100%; overflow-x: auto; }
+      #packageTable { width: 100%; table-layout: fixed; }
+      #packageTable th,
+      #packageTable td { padding: 11px 8px; vertical-align: middle; }
+      #packageTable th:first-child,
+      #packageTable td:first-child { padding-left: 16px; }
+      #packageTable th:last-child,
+      #packageTable td:last-child { padding-right: 16px; }
+      #packageTable .col-pkg-name { width: calc((100% - 592px) * 0.46); }
+      #packageTable .col-pkg-cat { width: 116px; }
+      #packageTable .col-pkg-dur { width: 104px; }
+      #packageTable .col-pkg-price { width: 110px; }
+      #packageTable .col-pkg-perks { width: calc((100% - 592px) * 0.54); }
+      #packageTable .col-pkg-status { width: 106px; }
+      #packageTable .col-pkg-actions { width: 156px; text-align: right; }
+      .pkg-cell-ellipsis {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-width: 1150px) {
         .pkg-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        #packageTable { min-width: 920px; }
       }
     </style>
 
@@ -960,24 +985,24 @@ function renderPackagePage(packages = [], currentUser = null) {
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container pkg-table-container">
         <table class="data-table" id="packageTable" data-custom-pagination="true">
           <thead>
             <tr>
-              <th>Tên gói &amp; Mã gói</th>
-              <th>Phân loại</th>
-              <th>Thời hạn / Số lượt</th>
-              <th style="text-align: right;">Giá niêm yết</th>
-              <th>Tóm tắt quyền lợi</th>
-              <th>Trạng thái</th>
-              <th style="text-align: right; white-space: nowrap;">Thao tác</th>
+              <th class="col-pkg-name">Tên gói &amp; Mã gói</th>
+              <th class="col-pkg-cat">Phân loại</th>
+              <th class="col-pkg-dur">Thời hạn / Lượt</th>
+              <th class="col-pkg-price" style="text-align: right;">Giá niêm yết</th>
+              <th class="col-pkg-perks">Tóm tắt quyền lợi</th>
+              <th class="col-pkg-status">Trạng thái</th>
+              <th class="col-pkg-actions" style="text-align: right; white-space: nowrap;">Thao tác</th>
             </tr>
           </thead>
           <tbody id="pkgTableBody"></tbody>
         </table>
       </div>
 
-      <div id="pkgCustomPagination" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #FFFFFF;"></div>
+      <div id="pkgCustomPagination" class="pagination-bar"></div>
     </div>
   `;
 

@@ -333,45 +333,55 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
                 ? '<div style="font-size: 11.5px; color: #DC2626; font-weight: 700; margin-top: 1px;">Còn nợ: ' + esc(fmtVnd(c.remainingDebt)) + '</div>'
                 : '<div style="font-size: 11.5px; color: #475569; margin-top: 1px;">Đã thu: <b style="color: #15803D;">' + esc(fmtVnd(c.paidAmount)) + '</b></div>';
 
-              const primaryBtn = isActive
-                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;' + (c.type === 'membership' ? 'upgrade' : 'addon') + '&quot;)" style="height: 30px; padding: 0 11px; background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0088FF; cursor: pointer; white-space: nowrap;">Nâng hạng / DV</button>'
-                : '';
+              // Đây là code để kết xuất 3 nút icon tối giản (Nâng hạng & Dịch vụ, Chỉnh sửa, Xóa) luôn thẳng hàng dọc ở mọi dòng bảng Hợp đồng
+              // Cách code hoạt động: Giữ nguyên vị trí icon nâng hạng ở trạng thái disabled kèm tooltip tiếng Việt khi hợp đồng còn công nợ hoặc hết hiệu lực thay vì ẩn khỏi DOM
+              const hasPendingDebt = String(c.status || '').toUpperCase() === 'PENDING_PAYMENT' || Number(c.remainingDebt || 0) > 0;
+              const canUpgradeRow = isActive && !hasPendingDebt;
+              const upgradeDisabledTitle = hasPendingDebt
+                ? 'Vui lòng tất toán công nợ trước khi nâng hạng'
+                : 'Hợp đồng đã nâng hạng hoặc không còn hiệu lực';
+              const upgradeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>';
+              const primaryBtn = canUpgradeRow
+                ? '<button type="button" class="icon-btn icon-btn--primary" title="Nâng hạng thẻ &amp; Dịch vụ đi kèm" aria-label="Nâng hạng thẻ &amp; Dịch vụ đi kèm" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;' + (c.type === 'membership' ? 'upgrade' : 'addon') + '&quot;)">' + upgradeSvg + '</button>'
+                : '<button type="button" class="icon-btn icon-btn--primary is-disabled" disabled aria-disabled="true" title="' + esc(upgradeDisabledTitle) + '" aria-label="' + esc(upgradeDisabledTitle) + '">' + upgradeSvg + '</button>';
 
-              const editBtn = CT_STATE.canEdit && !isUpgraded
-                ? '<button type="button" title="Sửa hợp đồng" data-cid="' + esc(c.id) + '" onclick="openEditContractById(this.getAttribute(&quot;data-cid&quot;))" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 7px; color: #334155; cursor: pointer;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>'
+              const editSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+              const editBtn = CT_STATE.canEdit
+                ? (!isUpgraded
+                    ? '<button type="button" class="icon-btn" title="Chỉnh sửa hợp đồng" aria-label="Chỉnh sửa hợp đồng" data-cid="' + esc(c.id) + '" onclick="openEditContractById(this.getAttribute(&quot;data-cid&quot;))">' + editSvg + '</button>'
+                    : '<button type="button" class="icon-btn is-disabled" disabled aria-disabled="true" title="Hợp đồng đã nâng hạng không thể chỉnh sửa" aria-label="Hợp đồng đã nâng hạng không thể chỉnh sửa">' + editSvg + '</button>')
                 : '';
 
               const delBtn = CT_STATE.isAdmin
-                ? '<button type="button" title="Xóa hợp đồng" data-cid="' + esc(c.id) + '" onclick="deleteContractById(this.getAttribute(&quot;data-cid&quot;))" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #FECACA; border-radius: 7px; color: #DC2626; cursor: pointer;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>'
+                ? '<button type="button" class="icon-btn icon-btn--danger" title="Xóa hợp đồng" aria-label="Xóa hợp đồng" data-cid="' + esc(c.id) + '" onclick="deleteContractById(this.getAttribute(&quot;data-cid&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>'
                 : '';
 
               return '<tr data-id="' + esc(c.id) + '">' +
-                '<td>' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13.5px;">' + esc(c.memberName) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 2px;">' + esc(customerMeta) + '</div>' +
+                '<td class="col-ct-customer">' +
+                  '<div class="ct-cell-ellipsis" style="font-weight: 700; color: #0F172A; font-size: 13px;" title="' + esc(c.memberName) + '">' + esc(c.memberName) + '</div>' +
+                  '<div class="ct-cell-ellipsis" style="font-size: 11px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 2px;" title="' + esc(customerMeta) + '">' + esc(customerMeta) + '</div>' +
                 '</td>' +
-                '<td>' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(c.packageName) + (c.tierLabel ? ' <span style="color: #0088FF; font-weight: 600; font-size: 11.5px;">(' + esc(c.tierLabel) + ')</span>' : '') + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; margin-top: 2px; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="' + esc(branchShort + addonSummary) + '">' + esc(branchShort + addonSummary) + '</div>' +
+                '<td class="col-ct-pkg">' +
+                  '<div class="ct-cell-ellipsis" style="font-weight: 700; color: #0F172A; font-size: 12.5px;" title="' + esc(c.packageName + (c.tierLabel ? ' (' + c.tierLabel + ')' : '')) + '">' + esc(c.packageName) + (c.tierLabel ? ' <span style="color: #0088FF; font-weight: 600; font-size: 11px;">(' + esc(c.tierLabel) + ')</span>' : '') + '</div>' +
+                  '<div class="ct-cell-ellipsis" style="font-size: 11px; color: #64748B; margin-top: 2px;" title="' + esc(branchShort + addonSummary) + '">' + esc(branchShort + addonSummary) + '</div>' +
                 '</td>' +
-                '<td style="font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">' +
+                '<td class="col-ct-time" style="font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">' +
                   '<div>' + esc(c.startDate) + ' - ' + esc(c.endDate) + '</div>' +
                   timeMeta +
                 '</td>' +
-                '<td style="font-variant-numeric: tabular-nums;">' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(fmtVnd(c.price)) + '</div>' +
+                '<td class="col-ct-money" style="font-variant-numeric: tabular-nums;">' +
+                  '<div style="font-weight: 700; color: #0F172A; font-size: 12.5px;">' + esc(fmtVnd(c.price)) + '</div>' +
                   debtLine +
                 '</td>' +
-                '<td>' +
-                  '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: ' + stInfo.color + '; white-space: nowrap;">' +
+                '<td class="col-ct-status">' +
+                  '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: ' + stInfo.color + '; white-space: nowrap;">' +
                     '<span style="width: 6px; height: 6px; border-radius: 50%; background: ' + stInfo.dot + '; display: inline-block;"></span>' +
                     esc(stInfo.label) +
                   '</span>' +
                 '</td>' +
-                '<td style="text-align: right; white-space: nowrap;">' +
-                  '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: nowrap;">' +
+                '<td class="col-ct-actions" style="text-align: right; white-space: nowrap;">' +
+                  '<div class="action-bar">' +
                     primaryBtn + editBtn + delBtn +
-                    (!primaryBtn && !editBtn && !delBtn ? '<span style="color:#94A3B8; font-size:12px;">Chỉ xem</span>' : '') +
                   '</div>' +
                 '</td>' +
               '</tr>';
@@ -379,19 +389,14 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           }
 
           const pgEl = document.getElementById('contractCustomPagination');
-          if (pgEl) {
-            if (matched.length === 0) {
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> hợp đồng</div><div></div>';
-            } else if (matched.length <= perPage) {
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>1 - ' + matched.length + '</b> trên tổng số <b>' + matched.length + '</b> hợp đồng</div><div></div>';
-            } else {
-              let btns = '';
-              for (let p = 1; p <= totalPages; p++) {
-                const isAct = p === currentPage;
-                btns += '<button type="button" onclick="goContractPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;">' + p + '</button>';
-              }
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên tổng số <b>' + matched.length + '</b> hợp đồng</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
-            }
+          if (pgEl && typeof window.renderStandardPaginationBar === 'function') {
+            window.renderStandardPaginationBar(pgEl, {
+              totalItems: matched.length,
+              currentPage: currentPage,
+              perPage: perPage,
+              itemLabel: 'hợp đồng',
+              onPageFnName: 'goContractPage'
+            });
           }
         }
 
@@ -1089,10 +1094,35 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
     if (u && u.id) memberPhones[u.id] = u.phoneNumber || '';
   });
 
+  // Đây là code để cấu hình CSS chống tràn ngang bảng #contractTable khi mở rộng Sidebar (260px) và cắt chữ gọn bằng ellipsis
+  // Cách code hoạt động: Dùng table-layout: fixed với 4 cột định sẵn độ rộng và 2 cột Khách hàng / Gói đăng ký co giãn theo calc()
   const content = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
-      #contractTable td { padding: 13px 16px; vertical-align: middle; }
+      .ct-table-container { width: 100%; overflow-x: auto; }
+      #contractTable { width: 100%; table-layout: fixed; }
+      #contractTable th,
+      #contractTable td { padding: 11px 8px; vertical-align: middle; }
+      #contractTable th:first-child,
+      #contractTable td:first-child { padding-left: 16px; }
+      #contractTable th:last-child,
+      #contractTable td:last-child { padding-right: 16px; }
+      #contractTable .col-ct-customer { width: calc((100% - 552px) * 0.48); }
+      #contractTable .col-ct-pkg { width: calc((100% - 552px) * 0.52); }
+      #contractTable .col-ct-time { width: 164px; }
+      #contractTable .col-ct-money { width: 148px; }
+      #contractTable .col-ct-status { width: 116px; }
+      #contractTable .col-ct-actions { width: 124px; text-align: right; }
+      .ct-cell-ellipsis {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-width: 1150px) {
+        #contractTable { min-width: 920px; }
+      }
     </style>
 
     <div class="data-panel" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;">
@@ -1129,23 +1159,23 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container ct-table-container">
         <table class="data-table" id="contractTable" data-custom-pagination="true">
           <thead>
             <tr>
-              <th>Khách hàng</th>
-              <th>Gói đăng ký</th>
-              <th>Thời hạn hiệu lực</th>
-              <th>Tổng tiền &amp; Công nợ</th>
-              <th>Trạng thái</th>
-              <th style="text-align: right; white-space: nowrap;">Thao tác</th>
+              <th class="col-ct-customer">Khách hàng</th>
+              <th class="col-ct-pkg">Gói đăng ký</th>
+              <th class="col-ct-time">Thời hạn hiệu lực</th>
+              <th class="col-ct-money">Tổng tiền &amp; Công nợ</th>
+              <th class="col-ct-status">Trạng thái</th>
+              <th class="col-ct-actions" style="text-align: right; white-space: nowrap;">Thao tác</th>
             </tr>
           </thead>
           <tbody id="contractTbody"></tbody>
         </table>
       </div>
 
-      <div id="contractCustomPagination" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #FFFFFF;"></div>
+      <div id="contractCustomPagination" class="pagination-bar"></div>
     </div>
   `;
 
