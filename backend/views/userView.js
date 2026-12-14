@@ -661,14 +661,93 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
   const packages = Array.isArray(extra.packages) ? extra.packages : [];
   const memberAddons = Array.isArray(extra.memberAddons) ? extra.memberAddons : [];
 
+  // Đây là code để định nghĩa CSS Clean Light Mode cho bảng #userTable, chống tràn ngang khi mở Sidebar (260px) và căn thẳng hàng dọc 4 nút thao tác
+  // Cách code hoạt động: Dùng table-layout: fixed với độ rộng tính toán khớp 100% khung thẻ, cắt chữ gọn bằng text-overflow: ellipsis kèm title tooltip, và cố định kích thước cụm nút .user-action-group
   const statusStyles = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
+      .user-table-container {
+        width: 100%;
+        overflow-x: auto;
+      }
+      #userTable {
+        width: 100%;
+        table-layout: fixed;
+      }
+      #userTable th,
+      #userTable td {
+        padding: 10px 8px;
+      }
+      #userTable th:first-child,
+      #userTable td:first-child {
+        padding-left: 14px;
+      }
+      #userTable th:last-child,
+      #userTable td:last-child {
+        padding-right: 14px;
+      }
+      #userTable .col-member { width: calc((100% - 464px) * 0.26); }
+      #userTable .col-contact { width: calc((100% - 464px) * 0.28); }
+      #userTable .col-package { width: calc((100% - 464px) * 0.24); }
+      #userTable .col-branch { width: calc((100% - 464px) * 0.22); }
+      #userTable .col-app { width: 108px; }
+      #userTable .col-status { width: 112px; }
+      #userTable .col-actions { width: 244px; text-align: right; }
+      .user-cell-ellipsis {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .user-action-group {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 5px;
+        white-space: nowrap;
+      }
+      .btn-member-svc {
+        background: #EBF5FF;
+        border: 1px solid #BAE6FD;
+        border-radius: 6px;
+        padding: 5px 8px;
+        font-size: 11.5px;
+        font-weight: 700;
+        color: #0088FF;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        line-height: 1.25;
+        transition: background-color 0.16s ease, border-color 0.16s ease;
+      }
+      .btn-member-svc:hover {
+        background: #DBEAFE;
+        border-color: #93C5FD;
+      }
+      #userTable .btn-icon {
+        width: 28px;
+        height: 28px;
+        flex-shrink: 0;
+      }
+      #userTable .btn-icon.is-disabled,
+      #userTable .btn-icon:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        pointer-events: auto;
+      }
+      #userTable .btn-icon.is-disabled:hover,
+      #userTable .btn-icon:disabled:hover {
+        background: #F8FAFC;
+        color: var(--text-dim);
+        border-color: var(--border-color);
+        transform: none;
+      }
       .user-status-plain {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 500;
         color: var(--text-main);
         white-space: nowrap;
@@ -682,6 +761,11 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
         border-radius: 50%;
         flex-shrink: 0;
         display: inline-block;
+      }
+      @media (max-width: 1200px) {
+        #userTable {
+          min-width: 980px;
+        }
       }
     </style>
   `;
@@ -719,17 +803,17 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container user-table-container">
         <table class="data-table" id="userTable">
           <thead>
             <tr>
-              <th>Hội viên &amp; Mã thẻ</th>
-              <th>Liên lạc</th>
-              <th>Hạng thẻ &amp; Add-on</th>
-              <th>Cơ sở tập luyện</th>
-              <th>Tài khoản App</th>
-              <th>Trạng thái</th>
-              <th style="text-align: right; white-space: nowrap;">Thao tác</th>
+              <th class="col-member">Hội viên &amp; Mã thẻ</th>
+              <th class="col-contact">Liên lạc</th>
+              <th class="col-package">Hạng thẻ &amp; Add-on</th>
+              <th class="col-branch">Cơ sở tập luyện</th>
+              <th class="col-app">Tài khoản App</th>
+              <th class="col-status">Trạng thái</th>
+              <th class="col-actions" style="white-space: nowrap;">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -743,37 +827,43 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
               const addonLine = uAddons.length > 0
                 ? `${uAddons.length} DV đang mở${remCreds > 0 ? ` (${remCreds} lượt)` : ''}`
                 : 'Chưa có Add-on';
+              const pkgLabel = curMem ? curMem.packageName : 'Chưa kích hoạt thẻ';
+              const emailLabel = safeEmail || 'Chưa cập nhật Email';
+              // Đây là biến xác định tài khoản Quản trị Master được bảo vệ (giữ nguyên đủ 4 nút nhưng vô hiệu hóa Khóa/Xóa kèm tooltip tiếng Việt)
+              const isProtectedMaster = (u.id === 'WTDCC00197642' || u.role === 'admin');
 
               return `
               <tr data-id="${escapeAttr(u.id)}" data-name="${escapeAttr((u.fullName || '').toLowerCase())}" data-phone="${escapeAttr(u.phoneNumber || '')}" data-email="${escapeAttr(safeEmail.toLowerCase())}" data-code="${escapeAttr((u.memberId || '').toLowerCase())}" data-status="${escapeAttr(u.status)}" data-app-activated="${isActivated ? '1' : '0'}">
-                <td>
-                  <div style="font-weight: 700; color: var(--text-main);">${escapeAttr(u.fullName)}</div>
-                  <div style="font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums;">${escapeAttr(u.memberId)}</div>
+                <td class="col-member">
+                  <div class="user-cell-ellipsis" style="font-weight: 700; color: var(--text-main);" title="${escapeAttr(u.fullName)}">${escapeAttr(u.fullName)}</div>
+                  <div class="user-cell-ellipsis" style="font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums;" title="${escapeAttr(u.memberId)}">${escapeAttr(u.memberId)}</div>
                 </td>
-                <td>
-                  <div style="font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px;">${escapeAttr(u.phoneNumber)}</div>
-                  <div style="font-size: 11px; color: var(--text-dim);">${safeEmail ? escapeAttr(safeEmail) : 'Chưa cập nhật Email'}</div>
+                <td class="col-contact">
+                  <div class="user-cell-ellipsis" style="font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px;" title="${escapeAttr(u.phoneNumber)}">${escapeAttr(u.phoneNumber)}</div>
+                  <div class="user-cell-ellipsis" style="font-size: 11px; color: var(--text-dim);" title="${escapeAttr(emailLabel)}">${escapeAttr(emailLabel)}</div>
                 </td>
-                <td>
-                  <div style="font-size: 12.5px; font-weight: 700; color: ${curMem ? '#0088FF' : '#64748B'};">${curMem ? escapeAttr(curMem.packageName) : 'Chưa kích hoạt thẻ'}</div>
-                  <div id="usrAddonCell-${escapeAttr(u.id)}" style="font-size: 11.5px; color: #475569; font-variant-numeric: tabular-nums;">${escapeAttr(addonLine)}</div>
+                <td class="col-package">
+                  <div class="user-cell-ellipsis" style="font-size: 12px; font-weight: 700; color: ${curMem ? '#0088FF' : '#64748B'};" title="${escapeAttr(pkgLabel)}">${escapeAttr(pkgLabel)}</div>
+                  <div id="usrAddonCell-${escapeAttr(u.id)}" class="user-cell-ellipsis" style="font-size: 11px; color: #475569; font-variant-numeric: tabular-nums;" title="${escapeAttr(addonLine)}">${escapeAttr(addonLine)}</div>
                 </td>
-                <td style="font-size: 12px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeAttr(u.branch)}">${escapeAttr(u.branch)}</td>
-                <td>
+                <td class="col-branch" style="font-size: 12px;">
+                  <div class="user-cell-ellipsis" title="${escapeAttr(u.branch)}">${escapeAttr(u.branch)}</div>
+                </td>
+                <td class="col-app">
                   <span class="user-status-plain ${isActivated ? 'is-activated' : 'is-unactivated'}">
                     <span class="user-status-dot" style="background: ${isActivated ? '#16A34A' : '#94A3B8'};"></span>
                     ${isActivated ? 'Đã kích hoạt' : 'Chưa kích hoạt'}
                   </span>
                 </td>
-                <td>
+                <td class="col-status">
                   <span class="user-status-plain ${u.status === 'active' ? '' : 'is-blocked'}">
                     <span class="user-status-dot" style="background: ${u.status === 'active' ? '#16A34A' : '#EF4444'};"></span>
                     ${u.status === 'active' ? 'Đang hoạt động' : 'Tạm khóa'}
                   </span>
                 </td>
-                <td style="text-align: right; white-space: nowrap;">
-                  <div class="btn-action-group" style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap;">
-                    <button type="button" data-uid="${escapeAttr(u.id)}" onclick="openMemberServicesModalById(this.getAttribute(&quot;data-uid&quot;))" style="background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; color: #0088FF; cursor: pointer; white-space: nowrap;">
+                <td class="col-actions" style="white-space: nowrap;">
+                  <div class="user-action-group">
+                    <button type="button" class="btn-member-svc" data-uid="${escapeAttr(u.id)}" onclick="openMemberServicesModalById(this.getAttribute(&quot;data-uid&quot;))">
                       Dịch vụ &amp; Nâng hạng
                     </button>
                     ${isStaff ? '' : `
@@ -783,21 +873,19 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
                           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                         </svg>
                       </button>
-                      ${u.role !== 'admin' ? `
-                        <button type="button" class="btn-icon lock" title="${u.status === 'active' ? 'Tạm khóa thẻ' : 'Mở khóa thẻ'}" data-uid="${escapeAttr(u.id)}" onclick="toggleLockUser(this.getAttribute(&quot;data-uid&quot;))">
+                      <button type="button" class="btn-icon lock ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể khóa tài khoản Quản trị viên Master' : (u.status === 'active' ? 'Tạm khóa thẻ' : 'Mở khóa thẻ')}" data-uid="${escapeAttr(u.id)}" ${isProtectedMaster ? '' : 'onclick="toggleLockUser(this.getAttribute(&quot;data-uid&quot;))"'}>
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                      </button>
+                      ${isAdmin ? `
+                        <button type="button" class="btn-icon delete ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể xóa tài khoản Quản trị viên Master' : 'Xóa hồ sơ hội viên'}" ${isProtectedMaster ? '' : `onclick="deleteUserPrompt(&quot;${escapeAttr(u.id)}&quot;, &quot;${escapeAttr(u.fullName)}&quot;)"`}>
                           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                           </svg>
                         </button>
-                        ${isAdmin ? `
-                          <button type="button" class="btn-icon delete" title="Xóa hồ sơ hội viên" onclick="deleteUserPrompt(&quot;${escapeAttr(u.id)}&quot;, &quot;${escapeAttr(u.fullName)}&quot;)">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                              <polyline points="3 6 5 6 21 6"></polyline>
-                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                            </svg>
-                          </button>
-                        ` : ''}
                       ` : ''}
                     `}
                   </div>
