@@ -491,8 +491,10 @@ ${JSON.stringify(chartPayload)}
     </script>
   `;
 
+  // Đây là code để kết xuất trang Tổng quan (/project) với tiêu đề rút gọn đồng bộ Sidebar
+  // Cách code hoạt động: Truyền title 'Tổng quan' vào renderLayout, không dùng breadcrumb hay mô tả phụ
   return renderLayout({
-    title: 'Bảng điều khiển Tổng quan',
+    title: 'Tổng quan',
     activeNav: 'dashboard',
     breadcrumb: 'Bảng điều khiển',
     content: executiveContent,

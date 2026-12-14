@@ -1006,11 +1006,11 @@ function renderPackagePage(packages = [], currentUser = null) {
     </div>
   `;
 
+  // Đây là code để kết xuất trang Gói tập & Dịch vụ (/project/packages) với tiêu đề rút gọn, giữ nguyên headerActions
+  // Cách code hoạt động: Truyền title 'Gói tập & Dịch vụ' vào renderLayout, lược bỏ subtitle
   return renderLayout({
-    title: 'Quản lý Gói tập & Dịch vụ PT',
+    title: 'Gói tập & Dịch vụ',
     activeNav: 'packages',
-    breadcrumb: 'Gói tập & Dịch vụ',
-    subtitle: 'Danh mục 4 nhóm sản phẩm chuẩn chuỗi phòng tập, cấu hình quyền lợi và bảng so sánh hạng thẻ',
     headerActions,
     content,
     modals: renderPackageModals(canManagePackages),

@@ -3270,8 +3270,10 @@ function renderClassPage(classes = [], bookings = [], branches = [], currentUser
     </script>
   `;
 
+  // Đây là code để kết xuất trang Lịch lớp & HLV (/project/classes) với tiêu đề rút gọn đồng bộ Sidebar
+  // Cách code hoạt động: Truyền title 'Lịch lớp & HLV' vào renderLayout
   return renderLayout({
-    title: 'Quản lý Lớp học & Đặt lịch',
+    title: 'Lịch lớp & HLV',
     activeNav: 'classes',
     breadcrumb: 'Lớp học & Đặt lịch',
     content: content,

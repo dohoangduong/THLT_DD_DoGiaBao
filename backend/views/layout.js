@@ -158,12 +158,13 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
   const isManager = user.role === 'BRANCH_MANAGER';
   const isAdmin = user.role === 'SUPER_ADMIN';
 
-  // Danh mục 7 menu quản lý với cấu hình phân quyền theo Role (RBAC)
+  // Đây là code để cấu hình danh mục 8 phân hệ quản trị trên Sidebar với tên gọi rút gọn đồng bộ tiêu đề trang và phân quyền RBAC
+  // Cách code hoạt động: Khai báo mảng allNavItems chứa id, đường dẫn, nhãn ngắn gọn và danh sách role được phép truy cập
   const allNavItems = [
     {
       id: 'dashboard',
       href: '/project',
-      label: 'Bảng điều khiển',
+      label: 'Tổng quan',
       icon: '<rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect>',
       roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
@@ -177,7 +178,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     {
       id: 'packages',
       href: '/project/packages',
-      label: 'Gói tập & Dịch vụ PT',
+      label: 'Gói tập & Dịch vụ',
       icon: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
       roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
@@ -191,7 +192,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     {
       id: 'classes',
       href: '/project/classes',
-      label: 'Lịch lớp & Huấn luyện viên',
+      label: 'Lịch lớp & HLV',
       icon: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
       roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
@@ -205,7 +206,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     {
       id: 'vouchers',
       href: '/project/vouchers',
-      label: 'Chương trình Ưu đãi',
+      label: 'Ưu đãi',
       icon: '<line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle>',
       roles: ['SUPER_ADMIN']
     },
@@ -2093,23 +2094,18 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     <div class="admin-content-area">
       <header class="admin-header">
         <div class="header-left">
-          <div class="header-breadcrumb header-operational-status" style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums;">
+          <div class="header-breadcrumb header-operational-status" style="display: flex; align-items: center; font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums;">
             <span id="headerLiveDate" class="header-realtime-clock" style="font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.01em;">${getFormattedRealtimeClock()}</span>
-            ${resolvedBranchCount !== null ? `
-              <span style="color: #CBD5E1; user-select: none;">|</span>
-              <span id="headerBranchScope" style="font-size: 12.5px; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">Toàn bộ hệ thống (${resolvedBranchCount} chi nhánh)</span>
-            ` : ''}
           </div>
         </div>
 
         <div class="header-actions" style="display: flex; align-items: center; gap: 10px;">
-          <div class="admin-profile">
+          <div class="admin-profile" style="display: flex; align-items: center; gap: 8px;">
             <div class="admin-avatar">${user.avatarText || 'GS'}</div>
-            <div class="admin-meta">
+            <div class="admin-meta" style="display: flex; align-items: center;">
               <span class="admin-name">${user.fullName}</span>
-              <span class="admin-role">${user.roleLabel || 'Quản trị viên'}</span>
             </div>
-            <a href="/project/logout" class="btn-logout" data-no-spa="true" title="Đăng xuất khỏi hệ thống" onclick="handleLogout(event)" style="margin-left: 8px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; text-decoration: none; transition: all 0.16s ease;">
+            <a href="/project/logout" class="btn-logout" data-no-spa="true" title="Đăng xuất khỏi hệ thống" onclick="handleLogout(event)" style="margin-left: 6px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; text-decoration: none; transition: all 0.16s ease;">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
                 <polyline points="16 17 21 12 16 7"></polyline>
@@ -2121,11 +2117,9 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       </header>
 
       <main class="admin-main" id="adminMainArea">
-        <div class="breadcrumb-row">
+        <div class="breadcrumb-row" style="margin-bottom: 16px;">
           <div class="breadcrumb-text">
-            <span id="breadcrumbPath">Gays Station / ${breadcrumb}</span>
-            <strong id="pageHeadingTitle">${title}</strong>
-            ${subtitle ? `<p id="pageHeadingSubtitle" style="font-size: 13px; color: #64748B; margin: 4px 0 0;">${subtitle}</p>` : ''}
+            <h1 id="pageHeadingTitle" style="margin: 0; font-size: 21px; font-weight: 800; color: var(--text-main); letter-spacing: -0.3px;">${title}</h1>
           </div>
           ${headerActions ? `<div class="breadcrumb-actions" style="display: flex; align-items: center; gap: 10px;">${headerActions}</div>` : ''}
         </div>
@@ -3273,21 +3267,15 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
             const newModals = doc.getElementById('pageModalsContainer');
             const newTitle = doc.querySelector('title');
             const newHeading = doc.getElementById('pageHeadingTitle');
-            const newBreadcrumb = doc.getElementById('breadcrumbPath');
             const newBreadcrumbRow = doc.querySelector('.breadcrumb-row');
-            const newHeaderScope = doc.getElementById('headerBranchScope');
 
             if (newContent) document.getElementById('pageMainContent').innerHTML = newContent.innerHTML;
             if (newModals) document.getElementById('pageModalsContainer').innerHTML = newModals.innerHTML;
             if (newTitle) document.title = newTitle.innerText;
-            if (newHeaderScope && document.getElementById('headerBranchScope')) {
-              document.getElementById('headerBranchScope').innerText = newHeaderScope.innerText;
-            }
             if (newBreadcrumbRow && document.querySelector('.breadcrumb-row')) {
               document.querySelector('.breadcrumb-row').innerHTML = newBreadcrumbRow.innerHTML;
             } else {
               if (newHeading && document.getElementById('pageHeadingTitle')) document.getElementById('pageHeadingTitle').innerText = newHeading.innerText;
-              if (newBreadcrumb && document.getElementById('breadcrumbPath')) document.getElementById('breadcrumbPath').innerText = newBreadcrumb.innerText;
             }
 
             window.scrollTo({ top: 0, behavior: 'instant' });

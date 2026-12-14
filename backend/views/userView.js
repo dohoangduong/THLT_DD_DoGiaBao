@@ -862,11 +862,11 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
     </div>
   `;
 
+  // Đây là code để kết xuất trang Hội viên (/project/user) với tiêu đề rút gọn và không có mô tả phụ
+  // Cách code hoạt động: Truyền title 'Hội viên' vào renderLayout, lược bỏ subtitle
   return renderLayout({
-    title: 'Quản lý Hội viên',
+    title: 'Hội viên',
     activeNav: 'users',
-    breadcrumb: 'Hội viên & Dịch vụ tại quầy',
-    subtitle: 'Tra cứu hồ sơ, hạng thẻ đang hiệu lực, trừ lượt Add-on và tư vấn nâng hạng trực tiếp',
     content,
     modals: renderUserModals(branches),
     scripts: buildUserClientScripts({ users, contracts, packages, memberAddons }),

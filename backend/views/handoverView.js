@@ -1802,11 +1802,11 @@ function renderHandoverPage(data) {
     ${renderHandoverHistoryCard(ctx)}
   `;
 
+  // Đây là code để kết xuất trang Giao ca & Sổ quỹ (/project/handover) với tiêu đề gọn và không có mô tả phụ
+  // Cách code hoạt động: Truyền title 'Giao ca & Sổ quỹ' vào renderLayout, lược bỏ subtitle và giữ nguyên headerActions
   return renderLayout({
     title: 'Giao ca & Sổ quỹ',
     activeNav: 'handover',
-    breadcrumb: 'Giao ca & Sổ quỹ',
-    subtitle: 'Đối soát sổ quỹ tiền két, kiểm tra nhật ký giao dịch và xuất biên bản bàn giao ca A4',
     headerActions: handoverHeaderActions,
     content,
     modals: renderHandoverPreviewModal(),

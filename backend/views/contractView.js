@@ -1179,11 +1179,11 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
     </div>
   `;
 
+  // Đây là code để kết xuất trang Hợp đồng & Công nợ (/project/contracts) với tiêu đề rút gọn
+  // Cách code hoạt động: Truyền title 'Hợp đồng & Công nợ' vào renderLayout, lược bỏ subtitle
   return renderLayout({
-    title: 'Quản lý Hợp đồng & Công nợ',
+    title: 'Hợp đồng & Công nợ',
     activeNav: 'contracts',
-    breadcrumb: 'Hợp đồng & Nâng hạng',
-    subtitle: 'Đăng ký hợp đồng kèm dịch vụ đi kèm, nâng cấp hạng thẻ minh bạch và đồng bộ sổ quỹ theo ca',
     content,
     modals: renderContractModals(users, packages, branches),
     scripts: buildContractClientScripts({ contracts, packages, memberAddons, memberPhones, isStaff, canEditContract, isAdmin }),
