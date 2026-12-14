@@ -426,6 +426,85 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       align-items: center;
       gap: 8px;
     }
+    .dashboard-shift-bar-wrap {
+      max-height: 0;
+      opacity: 0;
+      transform: translateY(-6px);
+      overflow: hidden;
+      pointer-events: none;
+      margin-bottom: 0;
+      transition: opacity 180ms ease, transform 180ms ease, max-height 180ms ease, margin-bottom 180ms ease;
+    }
+    .dashboard-shift-bar-wrap.is-visible {
+      max-height: 64px;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      margin-bottom: 12px;
+    }
+    .dashboard-shift-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+    }
+    .dashboard-shift-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dashboard-shift-btn {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 5px 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+    .dashboard-shift-btn:hover {
+      background: #FFFFFF;
+      color: #0F172A;
+      border-color: #E2E8F0;
+    }
+    .dashboard-shift-btn.is-active {
+      background: #EBF5FF;
+      color: #0088FF;
+      border-color: #BFDBFE;
+    }
+    .dashboard-shift-hours {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding-left: 8px;
+      border-left: 1px solid #E2E8F0;
+    }
+    .dashboard-shift-error {
+      display: none;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #FECACA;
+      background: #FEF2F2;
+      color: #B91C1C;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .dashboard-shift-error.is-visible {
+      display: block;
+    }
 
     
     .shift-switcher {
@@ -1940,8 +2019,6 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
         </div>
 
         <div class="header-actions" style="display: flex; align-items: center; gap: 10px;">
-          ${renderShiftHeader(user, isStaff, activeShift)}
-
           <div class="admin-profile">
             <div class="admin-avatar">${user.avatarText || 'GS'}</div>
             <div class="admin-meta">
@@ -2086,108 +2163,67 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       }
     }
 
+    // Đây là code để xử lý chuyển đổi ca trực an toàn trong phần Theo Ca trực của Dashboard mà không phụ thuộc Header cũ
+    // Cách code hoạt động: Đồng bộ trạng thái nút ca trực trong #dashboardShiftBar, cập nhật nhãn khung giờ, lưu cookie/localStorage và làm mới biểu đồ 3D + KPI; tự động bỏ qua an toàn nếu phần tử không tồn tại ở các trang con
     const SHIFT_HOURS_MAP = {
       morning: 'Khung giờ: 06:00 – 14:00',
       afternoon: 'Khung giờ: 14:00 – 22:00',
+      evening: 'Khung giờ: 22:00 – 06:00',
       night: 'Khung giờ: 22:00 – 06:00'
     };
 
-    
-    function animateLiquidGlassPill(pill, targetBtn) {
-      if (!pill || !targetBtn) return;
-
-      const targetLeft = targetBtn.offsetLeft;
-      const targetWidth = targetBtn.offsetWidth || 86;
-      const scaleRatio = targetWidth / 86;
-      const prevLeft = parseFloat(pill.dataset.x || '0');
-
-      if (Math.abs(targetLeft - prevLeft) > 3) {
-        pill.classList.add('is-morphing');
-        pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + (scaleRatio * 1.1).toFixed(3) + ') scaleY(0.94)';
-        pill.dataset.x = String(targetLeft);
-        setTimeout(() => {
-          pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
-          pill.classList.remove('is-morphing');
-        }, 170);
-      } else {
-        pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
-        pill.dataset.x = String(targetLeft);
-      }
+    function normalizeDashboardShiftKey(shiftKey) {
+      if (shiftKey === 'night' || shiftKey === 'evening') return 'evening';
+      if (shiftKey === 'afternoon') return 'afternoon';
+      return 'morning';
     }
 
     function initWorkingShift() {
-      const switcher = document.getElementById('shiftSwitcherBar');
-      if (!switcher) return;
-      if (switcher.classList.contains('shift-switcher-locked')) return;
-
-      const activeBtn = switcher.querySelector('.shift-btn.is-active') || switcher.querySelector('.shift-btn');
-      const current = activeBtn ? activeBtn.getAttribute('data-shift') : (localStorage.getItem('ACTIVE_SHIFT') || 'morning');
-      const targetBtn = switcher.querySelector('.shift-btn[data-shift="' + current + '"]') || activeBtn;
+      const bar = document.getElementById('dashboardShiftBar');
+      if (!bar) return;
+      const activeBtn = bar.querySelector('.dashboard-shift-btn.is-active') || bar.querySelector('.dashboard-shift-btn');
+      const rawShift = activeBtn ? activeBtn.getAttribute('data-shift') : (localStorage.getItem('ACTIVE_SHIFT') || 'morning');
+      const current = normalizeDashboardShiftKey(rawShift);
+      const targetBtn = bar.querySelector('.dashboard-shift-btn[data-shift="' + current + '"]') || activeBtn;
       if (targetBtn) {
         applyWorkingShiftUI(current, targetBtn, false);
       }
     }
 
     function setWorkingShift(shiftKey, btn) {
-      if (!shiftKey || !btn) return;
-      localStorage.setItem('ACTIVE_SHIFT', shiftKey);
-      document.cookie = 'gs_shift=' + shiftKey + '; Path=/; SameSite=Lax; max-age=604800';
-      document.cookie = 'gs_active_shift=' + shiftKey + '; Path=/; SameSite=Lax; max-age=604800';
-      applyWorkingShiftUI(shiftKey, btn, true);
+      if (!shiftKey) return;
+      const normalized = normalizeDashboardShiftKey(shiftKey);
+      try { localStorage.setItem('ACTIVE_SHIFT', normalized); } catch (_) {}
+      document.cookie = 'gs_shift=' + normalized + '; Path=/; SameSite=Lax; max-age=604800';
+      document.cookie = 'gs_active_shift=' + normalized + '; Path=/; SameSite=Lax; max-age=604800';
 
-      if (window.location.pathname.includes('/project/handover')) {
-        const mapped = (shiftKey === 'night') ? 'evening' : shiftKey;
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('shift') !== mapped) {
-          urlParams.set('shift', mapped);
-          window.location.href = '/project/handover?' + urlParams.toString();
-          return;
-        }
-      }
+      const bar = document.getElementById('dashboardShiftBar');
+      const targetBtn = btn || (bar ? bar.querySelector('.dashboard-shift-btn[data-shift="' + normalized + '"]') : null);
+      applyWorkingShiftUI(normalized, targetBtn, true);
 
-      window.dispatchEvent(new CustomEvent('shiftChanged', { detail: { shift: shiftKey } }));
+      window.dispatchEvent(new CustomEvent('shiftChanged', { detail: { shift: normalized } }));
       if (typeof updateDashboardShiftData === 'function') {
-        updateDashboardShiftData(shiftKey);
+        updateDashboardShiftData(normalized);
       }
       if (typeof window.initDashboardCharts === 'function') {
-        window.initDashboardCharts(shiftKey);
-      }
-      const filterShift = document.getElementById('filterShift');
-      if (filterShift) {
-        const mapped = (shiftKey === 'night') ? 'evening' : shiftKey;
-        if (filterShift.value !== mapped) {
-          filterShift.value = mapped;
-          if (typeof window.updateHandoverShiftFilter === 'function') {
-            window.updateHandoverShiftFilter(mapped);
-          }
-        }
+        window.initDashboardCharts(normalized);
       }
     }
+    window.setWorkingShift = setWorkingShift;
 
     function applyWorkingShiftUI(shiftKey, targetBtn, animate = true) {
-      const switcher = document.getElementById('shiftSwitcherBar');
-      if (!switcher || !targetBtn) return;
-
-      switcher.querySelectorAll('.shift-btn').forEach(btn => {
-        btn.classList.toggle('is-active', btn.getAttribute('data-shift') === shiftKey);
-      });
-      const pill = document.getElementById('shiftSlimePill');
-      if (pill) {
-        if (animate) {
-          animateLiquidGlassPill(pill, targetBtn);
-        } else {
-          const targetLeft = targetBtn.offsetLeft;
-          const scaleRatio = (targetBtn.offsetWidth || 86) / 86;
-          pill.style.transition = 'none';
-          pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
-          pill.dataset.x = String(targetLeft);
-          void pill.offsetWidth;
-          pill.style.transition = '';
-        }
+      const normalized = normalizeDashboardShiftKey(shiftKey);
+      const bar = document.getElementById('dashboardShiftBar');
+      if (bar) {
+        bar.querySelectorAll('.dashboard-shift-btn').forEach(btn => {
+          const btnShift = normalizeDashboardShiftKey(btn.getAttribute('data-shift'));
+          btn.classList.toggle('is-active', btnShift === normalized);
+          btn.setAttribute('aria-pressed', btnShift === normalized ? 'true' : 'false');
+        });
       }
-      const timeBadge = document.getElementById('shiftTimeBadge');
-      if (timeBadge && SHIFT_HOURS_MAP[shiftKey]) {
-        timeBadge.innerText = SHIFT_HOURS_MAP[shiftKey];
+      const timeBadge = document.getElementById('dashboardShiftHours');
+      if (timeBadge && SHIFT_HOURS_MAP[normalized]) {
+        timeBadge.innerText = SHIFT_HOURS_MAP[normalized];
       }
     }
 
@@ -2560,15 +2596,42 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       }
     }
 
+    // Đây là code để chuyển đổi giữa chế độ biểu đồ 6 Tháng và Theo Ca trực trên Dashboard Tổng quan
+    // Cách code hoạt động: Bật/tắt thanh chọn ca #dashboardShiftBarWrap với hiệu ứng opacity + translateY 180ms, cập nhật tiêu đề biểu đồ và vẽ lại Highcharts 3D đồng bộ dữ liệu MySQL theo ca đang chọn
     function switchRevenueChartMode(mode) {
-      window.currentRevenueChartMode = mode;
+      window.currentRevenueChartMode = mode === 'shifts' ? 'shifts' : 'months';
+      const isShiftMode = window.currentRevenueChartMode === 'shifts';
       const btn6 = document.getElementById('btnFilter6Months');
       const btnShifts = document.getElementById('btnFilterShifts');
       if (btn6 && btnShifts) {
-        btn6.classList.toggle('is-active', mode === 'months');
-        btnShifts.classList.toggle('is-active', mode === 'shifts');
+        btn6.classList.toggle('is-active', !isShiftMode);
+        btnShifts.classList.toggle('is-active', isShiftMode);
       }
-      const savedShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+
+      const chartTitleEl = document.getElementById('revenueChartTitleText');
+      if (chartTitleEl) {
+        chartTitleEl.innerText = isShiftMode
+          ? 'Doanh thu & Chỉ tiêu theo Ca trực (3D)'
+          : 'Doanh thu & Chỉ tiêu 6 Tháng (3D)';
+      }
+
+      const shiftBarWrap = document.getElementById('dashboardShiftBarWrap');
+      if (shiftBarWrap) {
+        shiftBarWrap.classList.toggle('is-visible', isShiftMode);
+        shiftBarWrap.setAttribute('aria-hidden', isShiftMode ? 'false' : 'true');
+      }
+
+      let savedShift = 'morning';
+      try {
+        savedShift = normalizeDashboardShiftKey(localStorage.getItem('ACTIVE_SHIFT') || 'morning');
+      } catch (_) {}
+
+      if (isShiftMode) {
+        applyWorkingShiftUI(savedShift, null, false);
+        if (typeof updateDashboardShiftData === 'function') {
+          updateDashboardShiftData(savedShift);
+        }
+      }
       if (typeof window.initDashboardCharts === 'function') {
         window.initDashboardCharts(savedShift);
       }
@@ -2655,10 +2718,40 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       return window.SHIFT_SYNC_DATA || SHIFT_SYNC_DATA;
     }
 
+    // Đây là code để cập nhật đồng bộ dữ liệu KPI, bảng công nợ và 3 biểu đồ 3D theo ca trực đã chọn từ MySQL
+    // Cách code hoạt động: Đọc dữ liệu ca từ window.SHIFT_SYNC_DATA (fallback an toàn sang SHIFT_SYNC_DATA), kiểm tra tồn tại phần tử DOM trước khi ghi và hiển thị thông báo lỗi tiếng Việt rõ ràng nếu thiếu dữ liệu hoặc lỗi vẽ biểu đồ
+    function showDashboardShiftError(message) {
+      const errEl = document.getElementById('dashboardShiftErrorBanner');
+      if (errEl) {
+        errEl.innerText = message;
+        errEl.classList.add('is-visible');
+      }
+      if (typeof showToast === 'function') {
+        showToast(message, 'error');
+      }
+    }
+
+    function clearDashboardShiftError() {
+      const errEl = document.getElementById('dashboardShiftErrorBanner');
+      if (errEl) {
+        errEl.innerText = '';
+        errEl.classList.remove('is-visible');
+      }
+    }
+
     function updateDashboardShiftData(shiftKey) {
-      shiftKey = shiftKey || localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+      try {
+        shiftKey = normalizeDashboardShiftKey(shiftKey || localStorage.getItem('ACTIVE_SHIFT') || 'morning');
+      } catch (_) {
+        shiftKey = 'morning';
+      }
       const syncStore = getShiftSyncData();
-      const info = syncStore[shiftKey] || syncStore.morning;
+      const info = syncStore && (syncStore[shiftKey] || syncStore.morning);
+      if (!info) {
+        showDashboardShiftError('Không thể tải dữ liệu biểu đồ theo ca trực từ MySQL. Vui lòng kiểm tra kết nối máy chủ và thử lại.');
+        return;
+      }
+      clearDashboardShiftError();
       
       const bannerText = document.getElementById('dashboardShiftBannerText');
       if (bannerText) bannerText.innerText = info.banner;
@@ -3082,8 +3175,11 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
               initAllTablePaginations();
               startHeaderRealtimeClock();
               if (href === '/project' || href === '/project/' || href === '/admin') {
+                window.currentRevenueChartMode = 'months';
+                initWorkingShift();
                 if (typeof window.initDashboardCharts === 'function') {
-                  const savedShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+                  let savedShift = 'morning';
+                  try { savedShift = normalizeDashboardShiftKey(localStorage.getItem('ACTIVE_SHIFT') || 'morning'); } catch (_) {}
                   window.initDashboardCharts(savedShift);
                 }
               }

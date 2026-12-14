@@ -145,46 +145,62 @@ app.use((req, res) => {
   `);
 });
 
-// Đây là code để khởi chạy máy chủ hợp nhất duy nhất cổng 3000, tự động kiểm tra MySQL XAMPP và xử lý lỗi chiếm cổng an toàn
-// Cách code hoạt động: Lắng nghe sự kiện EADDRINUSE để báo đúng thông điệp chiếm cổng 3000 không in stack trace, gọi ensureMysqlReadyAndSeeded() sau khi listen để tự tạo bảng/nạp mẫu nếu MySQL trống và ghi log rõ nguyên nhân nếu MySQL chưa bật mà không làm crash tiến trình
-const server = app.listen(PORT, async () => {
-  console.log('================================================================');
-  console.log('   GAYS STATION FITNESS - HE THONG HOP NHAT DUY NHAT CONG 3000  ');
-  console.log('================================================================');
-  console.log(`[OK] May chu san sang tai:       http://localhost:${PORT}`);
-  console.log(`[HV] App Hoi vien (Trang chu):   http://localhost:${PORT}/home`);
-  console.log(`[HV] Tai khoan & Hop dong HV:    http://localhost:${PORT}/account`);
-  console.log(`[QT] Web Quan tri Admin CMS:     http://localhost:${PORT}/project`);
-  console.log(`[QT] Hoi vien:                   http://localhost:${PORT}/project/user`);
-  console.log(`[QT] Goi tap & Dich vu PT:       http://localhost:${PORT}/project/packages`);
-  console.log(`[QT] Hop dong & Cong no:         http://localhost:${PORT}/project/contracts`);
-  console.log(`[QT] Lich lop & HLV:             http://localhost:${PORT}/project/classes`);
-  console.log(`[QT] Chuong trinh Uu dai:        http://localhost:${PORT}/project/vouchers`);
-  console.log(`[QT] Chi nhanh & Thong bao:      http://localhost:${PORT}/project/branches`);
-  console.log(`[QT] Giao ca & So quy:           http://localhost:${PORT}/project/handover`);
-  console.log('----------------------------------------------------------------');
-  console.log(`RESTful JSON API:                http://localhost:${PORT}/api`);
-  console.log('CSDL MySQL XAMPP:                127.0.0.1:3306 / gays_station_db');
+// Đây là code để hiển thị banner khởi động máy chủ, trạng thái kết nối MySQL và thông báo lỗi cổng/CSDL theo chuẩn CLI hiện đại
+// Cách code hoạt động: Dùng trực tiếp mã màu ANSI chuẩn của Node.js để in thông tin căn cột sắc nét, URL rõ ràng và bắt lỗi EADDRINUSE/MySQL bằng tiếng Anh ngắn gọn
+const ANSI = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  red: '\x1b[31m',
+  green: '\x1b[32m',
+  cyan: '\x1b[36m'
+};
 
+const server = app.listen(PORT, async () => {
+  const envMode = process.env.NODE_ENV || 'dev';
+  const baseUrl = `http://localhost:${PORT}`;
+
+  let dbStatus = `${ANSI.green}[ready · 14 tables]${ANSI.reset}`;
+  let dbErrorDetail = '';
   try {
     const dbInit = await ensureMysqlReadyAndSeeded();
     if (dbInit.autoSeeded) {
-      console.log(`[MYSQL] Da tu dong khoi tao 14 bang va nap du lieu mau vao gays_station_db.`);
-    } else {
-      console.log(`[MYSQL] Ket noi thanh cong (${dbInit.counts.members} hoi vien, ${dbInit.counts.contracts} hop dong, ${dbInit.counts.membership_packages} goi tap).`);
+      dbStatus = `${ANSI.green}[seeded · 14 tables]${ANSI.reset}`;
+    } else if (dbInit && dbInit.counts) {
+      dbStatus = `${ANSI.green}[ready · 14 tables · ${dbInit.counts.members} members]${ANSI.reset}`;
     }
   } catch (err) {
-    console.error(`[MYSQL ERROR] ${err && err.message ? err.message : MYSQL_OFFLINE_MESSAGE}`);
+    const rawMsg = err && err.message ? err.message : MYSQL_OFFLINE_MESSAGE;
+    dbStatus = `${ANSI.red}[offline]${ANSI.reset}`;
+    dbErrorDetail = rawMsg;
   }
-  console.log('================================================================');
+
+  console.log('');
+  console.log(`  ${ANSI.bold}${ANSI.cyan}GAYS STATION${ANSI.reset}  ${ANSI.dim}(${envMode} · port ${PORT})${ANSI.reset}`);
+  console.log('');
+  console.log(`  ${ANSI.dim}Server${ANSI.reset}      ${baseUrl}`);
+  console.log(`  ${ANSI.dim}Member App${ANSI.reset}  ${baseUrl}/home  ${ANSI.dim}(/account)${ANSI.reset}`);
+  console.log(`  ${ANSI.dim}Admin CMS${ANSI.reset}   ${baseUrl}/project`);
+  console.log(`  ${ANSI.dim}REST API${ANSI.reset}    ${baseUrl}/api`);
+  console.log(`  ${ANSI.dim}Database${ANSI.reset}    127.0.0.1:3306/gays_station_db  ${dbStatus}`);
+  if (dbErrorDetail) {
+    console.error(`  ${ANSI.red}[MySQL Error]${ANSI.reset} ${dbErrorDetail}`);
+  }
+  console.log('');
+  console.log(`  ${ANSI.dim}Admin Routes${ANSI.reset}`);
+  console.log(`  ${ANSI.dim}-${ANSI.reset} Overview   ${ANSI.dim}/project${ANSI.reset}            ${ANSI.dim}-${ANSI.reset} Members    ${ANSI.dim}/project/user${ANSI.reset}`);
+  console.log(`  ${ANSI.dim}-${ANSI.reset} Packages   ${ANSI.dim}/project/packages${ANSI.reset}   ${ANSI.dim}-${ANSI.reset} Contracts  ${ANSI.dim}/project/contracts${ANSI.reset}`);
+  console.log(`  ${ANSI.dim}-${ANSI.reset} Classes    ${ANSI.dim}/project/classes${ANSI.reset}    ${ANSI.dim}-${ANSI.reset} Vouchers   ${ANSI.dim}/project/vouchers${ANSI.reset}`);
+  console.log(`  ${ANSI.dim}-${ANSI.reset} Branches   ${ANSI.dim}/project/branches${ANSI.reset}   ${ANSI.dim}-${ANSI.reset} Handover   ${ANSI.dim}/project/handover${ANSI.reset}`);
+  console.log('');
 });
 
 server.on('error', (err) => {
   if (err && err.code === 'EADDRINUSE') {
-    console.error(`Cổng ${PORT} đang được sử dụng bởi tiến trình khác, vui lòng đóng tiến trình cũ trước khi khởi động.`);
+    console.error(`${ANSI.red}[Server Error]${ANSI.reset} Port ${PORT} is already in use. Stop the existing process and try again.`);
     process.exit(1);
   }
-  console.error('[SERVER ERROR]', err && err.message ? err.message : 'Lỗi không xác định khi khởi động máy chủ');
+  console.error(`${ANSI.red}[Server Error]${ANSI.reset}`, err && err.message ? err.message : 'Unknown error while starting server.');
   process.exit(1);
 });
 
@@ -197,7 +213,7 @@ async function gracefulShutdown() {
     /* Bo qua loi dong pool khi thoat */
   }
   server.close(() => {
-    console.log('[SHUTDOWN] Da tat may chu Gays Station an toan.');
+    console.log(`${ANSI.dim}[Shutdown] Gays Station server stopped.${ANSI.reset}`);
     process.exit(0);
   });
 }

@@ -238,14 +238,15 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(num) || 0);
         }
 
+        // Đây là code để lấy ca trực hiện hành an toàn từ cookie/localStorage sau khi gỡ cụm chọn ca khỏi Header chung
+        // Cách code hoạt động: Đọc cookie gs_shift hoặc localStorage ACTIVE_SHIFT (mặc định morning), chuẩn hóa night -> evening mà không truy vấn DOM Header cũ
         function getActiveHeaderShift() {
-          const activeBtn = document.querySelector('#shiftSwitcherBar .shift-btn.is-active');
-          if (activeBtn) {
-            const s = activeBtn.getAttribute('data-shift');
-            return s === 'night' ? 'evening' : (s || 'morning');
-          }
           const m = document.cookie.match(/(?:^|;\\s*)gs_shift=([^;]+)/);
           if (m) return m[1] === 'night' ? 'evening' : m[1];
+          try {
+            const saved = localStorage.getItem('ACTIVE_SHIFT');
+            if (saved) return saved === 'night' ? 'evening' : saved;
+          } catch (_) {}
           return 'morning';
         }
 

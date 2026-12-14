@@ -295,6 +295,15 @@ function renderDashboardPage(data) {
     classOccupancy: classOccupancyData
   };
 
+  // Đây là code để chuẩn hóa ca trực hiện tại và ánh xạ khung giờ tương ứng cho cụm chọn ca bên trong thẻ Theo Ca trực trên Dashboard
+  // Cách code hoạt động: Chuẩn hóa night -> evening, xác định nút ca đang kích hoạt và chuỗi khung giờ hiển thị chuẩn tabular-nums khớp dữ liệu MySQL
+  const normalizedDashShift = (activeShift === 'night' || activeShift === 'evening')
+    ? 'evening'
+    : (activeShift === 'afternoon' ? 'afternoon' : 'morning');
+  const dashShiftHoursLabel = normalizedDashShift === 'afternoon'
+    ? 'Khung giờ: 14:00 – 22:00'
+    : (normalizedDashShift === 'evening' ? 'Khung giờ: 22:00 – 06:00' : 'Khung giờ: 06:00 – 14:00');
+
   const executiveContent = `
     <div id="dashboardShiftStatusBanner" style="display: none;">
       <span id="dashboardShiftBannerText">Đang xem dữ liệu vận hành: Ca Sáng (06:00 – 14:00)</span>
@@ -339,7 +348,7 @@ function renderDashboardPage(data) {
       <div class="dashboard-chart-card">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span>Doanh thu & Chỉ tiêu 6 Tháng (3D)</span>
+            <span id="revenueChartTitleText">Doanh thu & Chỉ tiêu 6 Tháng (3D)</span>
           </div>
           <div style="display: flex; align-items: center; gap: 6px;">
             <button type="button" class="chart-filter-btn is-active" id="btnFilter6Months" onclick="switchRevenueChartMode('months')">
@@ -350,6 +359,17 @@ function renderDashboardPage(data) {
             </button>
           </div>
         </div>
+        <div class="dashboard-shift-bar-wrap" id="dashboardShiftBarWrap" aria-hidden="true">
+          <div class="dashboard-shift-bar" id="dashboardShiftBar" role="group" aria-label="Chọn ca trực">
+            <div class="dashboard-shift-group">
+              <button type="button" class="dashboard-shift-btn ${normalizedDashShift === 'morning' ? 'is-active' : ''}" data-shift="morning" aria-pressed="${normalizedDashShift === 'morning' ? 'true' : 'false'}" onclick="setWorkingShift('morning', this)">Ca Sáng</button>
+              <button type="button" class="dashboard-shift-btn ${normalizedDashShift === 'afternoon' ? 'is-active' : ''}" data-shift="afternoon" aria-pressed="${normalizedDashShift === 'afternoon' ? 'true' : 'false'}" onclick="setWorkingShift('afternoon', this)">Ca Chiều</button>
+              <button type="button" class="dashboard-shift-btn ${normalizedDashShift === 'evening' ? 'is-active' : ''}" data-shift="evening" aria-pressed="${normalizedDashShift === 'evening' ? 'true' : 'false'}" onclick="setWorkingShift('evening', this)">Ca Tối</button>
+            </div>
+            <span class="dashboard-shift-hours" id="dashboardShiftHours">${dashShiftHoursLabel}</span>
+          </div>
+        </div>
+        <div id="dashboardShiftErrorBanner" class="dashboard-shift-error" role="alert"></div>
         <div id="revenueChartContainer" style="position: relative; height: 250px; width: 100%;">
           <canvas id="revenueChartCanvas"></canvas>
         </div>
@@ -444,12 +464,16 @@ ${JSON.stringify(chartPayload)}
     </script>
   `;
 
+  // Đây là code để khởi tạo trạng thái biểu đồ mặc định (6 Tháng) và đồng bộ ca trực an toàn trên trang Dashboard
+  // Cách code hoạt động: Đọc ca đang chọn từ nút #dashboardShiftBar hoặc giá trị SSR activeShift, đặt chế độ biểu đồ mặc định là months (ẩn cụm chọn ca) và gọi initDashboardCharts/updateDashboardShiftData
   const scripts = `
     <script>
       (function() {
         function triggerDashboardInit() {
-          const activeBtn = document.querySelector('#shiftSwitcherBar .shift-btn.is-active');
-          const currentShift = activeBtn ? activeBtn.getAttribute('data-shift') : ('${activeShift || 'morning'}');
+          window.currentRevenueChartMode = 'months';
+          const activeBtn = document.querySelector('#dashboardShiftBar .dashboard-shift-btn.is-active');
+          const rawShift = activeBtn ? activeBtn.getAttribute('data-shift') : ('${normalizedDashShift}');
+          const currentShift = (rawShift === 'night' || rawShift === 'evening') ? 'evening' : (rawShift === 'afternoon' ? 'afternoon' : 'morning');
           try { localStorage.setItem('ACTIVE_SHIFT', currentShift); } catch (e) {}
           if (typeof window.initDashboardCharts === 'function') {
             window.initDashboardCharts(currentShift);
