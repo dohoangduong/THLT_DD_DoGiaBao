@@ -348,7 +348,7 @@ function renderDashboardPage(data) {
       <div class="dashboard-chart-card">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span id="revenueChartTitleText">Doanh thu & Chỉ tiêu 6 Tháng (3D)</span>
+            <span id="revenueChartTitleText">Doanh thu & Chỉ tiêu 6 Tháng</span>
           </div>
           <div style="display: flex; align-items: center; gap: 6px;">
             <button type="button" class="chart-filter-btn is-active" id="btnFilter6Months" onclick="switchRevenueChartMode('months')">
@@ -378,14 +378,13 @@ function renderDashboardPage(data) {
       <div class="dashboard-chart-card">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span>Cơ cấu Doanh thu theo Gói tập (3D)</span>
+            <span>Cơ cấu Doanh thu theo Gói tập</span>
           </div>
         </div>
-        <div style="position: relative; height: 210px; width: 100%;" id="packageChartContainer">
+        <div style="position: relative; height: 260px; width: 100%;" id="packageChartContainer">
           <canvas id="packageChartCanvas"></canvas>
           <div id="packageChartCenterText" style="position: absolute; text-align: center; pointer-events: none; z-index: 1;"></div>
         </div>
-        <div id="packageChartLegend" style="margin-top: 12px; border-top: 1px solid #F1F5F9; padding-top: 10px;"></div>
       </div>
     </div>
 
@@ -393,7 +392,7 @@ function renderDashboardPage(data) {
       <div class="dashboard-chart-card" style="margin-bottom: 0;">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span>Công suất Lớp học hôm nay (3D)</span>
+            <span>Công suất Lớp học hôm nay</span>
           </div>
           <a href="/project/classes" style="color: #0088FF; font-size: 12px; text-decoration: none; font-weight: 600;">Xem lịch lớp &rarr;</a>
         </div>

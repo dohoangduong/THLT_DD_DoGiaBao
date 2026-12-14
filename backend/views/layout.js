@@ -421,174 +421,227 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     .dashboard-bottom-row > * {
       min-width: 0;
     }
+    /* Đây là code để hiển thị / xử lý 2 nút icon nét mảnh (Lịch sử chỉnh sửa & Tài khoản) kèm 2 Dropdown tách biệt ở góc phải Header
+       Cách code hoạt động: Dùng nút nền trong suốt 34px, icon SVG stroke-width 1.5, vạch ngăn dọc 1px và vùng đệm vô hình ::after giúp rê chuột xuống Dropdown không bị tắt */
+    .admin-history-wrap,
     .admin-account-wrap {
       position: relative;
       display: inline-flex;
       align-items: center;
     }
-    .admin-account-btn {
-      height: 38px;
-      padding: 0 12px 0 8px;
+    .admin-history-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
       border-radius: 8px;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .admin-history-btn:hover,
+    .admin-history-wrap.is-pinned .admin-history-btn {
+      background: #F1F5F9;
+      color: #0F172A;
+    }
+    .admin-account-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid transparent;
       display: inline-flex;
       align-items: center;
       gap: 8px;
       cursor: pointer;
-      color: #0F172A;
+      color: #475569;
       font-family: var(--font-sans);
-      font-size: 13px;
-      font-weight: 600;
-      transition: background-color 150ms ease, border-color 150ms ease;
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background-color 150ms ease, color 150ms ease;
     }
     .admin-account-btn:hover,
     .admin-account-wrap.is-pinned .admin-account-btn {
-      background: #F8FAFC;
-      border-color: #CBD5E1;
+      background: #F1F5F9;
+      color: #0F172A;
     }
-    .admin-account-avatar {
-      width: 26px;
-      height: 26px;
-      border-radius: 999px;
-      background: #EBF5FF;
-      color: #0088FF;
-      font-size: 11px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
+    .admin-account-name {
+      color: #0F172A;
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
     }
     .admin-account-chevron {
       width: 14px;
       height: 14px;
-      color: #64748B;
+      color: #94A3B8;
       transition: transform 180ms ease;
       flex-shrink: 0;
     }
     .admin-account-wrap:hover .admin-account-chevron,
     .admin-account-wrap.is-pinned .admin-account-chevron {
       transform: rotate(180deg);
-      color: #0F172A;
     }
-    .admin-logout-btn {
-      width: 38px;
-      height: 38px;
-      border-radius: 8px;
-      background: #FFFFFF;
-      border: 1px solid #E2E8F0;
-      color: #64748B;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      text-decoration: none;
-      transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+    .admin-header-divider {
+      width: 1px;
+      height: 18px;
+      background: #E2E8F0;
+      margin: 0 4px;
       flex-shrink: 0;
     }
-    .admin-logout-btn:hover {
-      background: #FEF2F2;
-      border-color: #FECACA;
-      color: #DC2626;
-    }
-    .admin-audit-dropdown {
+    .admin-audit-dropdown,
+    .admin-user-dropdown {
       position: absolute;
-      top: calc(100% + 10px);
+      top: calc(100% + 8px);
       right: 0;
-      width: 360px;
       background: #FFFFFF;
       border: 1px solid #E2E8F0;
       border-radius: 10px;
-      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+      box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.1), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
       z-index: 9600;
+      overflow: hidden;
       opacity: 0;
       transform: translateY(6px);
       pointer-events: none;
       transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
     }
-    .admin-audit-dropdown::before {
+    .admin-audit-dropdown {
+      width: 340px;
+    }
+    .admin-user-dropdown {
+      width: 200px;
+    }
+    .admin-history-wrap::after,
+    .admin-account-wrap::after {
       content: '';
       position: absolute;
-      top: -12px;
+      top: 100%;
       left: 0;
       right: 0;
-      height: 12px;
+      height: 10px;
     }
-    .admin-account-wrap:hover .admin-audit-dropdown,
-    .admin-account-wrap.is-pinned .admin-audit-dropdown {
+    .admin-history-wrap:hover .admin-audit-dropdown,
+    .admin-history-wrap.is-pinned .admin-audit-dropdown,
+    .admin-account-wrap:hover .admin-user-dropdown,
+    .admin-account-wrap.is-pinned .admin-user-dropdown {
       opacity: 1;
       transform: translateY(0);
       pointer-events: auto;
+    }
+    .user-dd-info {
+      padding: 10px 14px;
+    }
+    .user-dd-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0F172A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-dd-role {
+      font-size: 11.5px;
+      color: #64748B;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-dd-divider {
+      height: 1px;
+      background: #F1F5F9;
+    }
+    .user-dd-logout {
+      width: 100%;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #334155;
+      background: transparent;
+      border: none;
+      text-decoration: none;
+      cursor: pointer;
+      box-sizing: border-box;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .user-dd-logout:hover {
+      background: #FEF2F2;
+      color: #DC2626;
     }
     .audit-dd-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 11px 14px;
+      padding: 10px 14px;
+      background: #F8FAFC;
       border-bottom: 1px solid #F1F5F9;
     }
     .audit-dd-title {
-      font-size: 13px;
-      font-weight: 700;
-      color: #0F172A;
-    }
-    .audit-dd-meta {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 11.5px;
-      color: #64748B;
-      font-variant-numeric: tabular-nums;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
     }
     .audit-dd-refresh {
-      width: 24px;
-      height: 24px;
+      width: 22px;
+      height: 22px;
       border-radius: 6px;
-      border: 1px solid transparent;
+      border: none;
       background: transparent;
-      color: #64748B;
+      color: #94A3B8;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      transition: background-color 140ms ease, color 140ms ease;
+      transition: color 140ms ease, background-color 140ms ease;
     }
     .audit-dd-refresh:hover {
-      background: #F1F5F9;
       color: #0F172A;
+      background: #F1F5F9;
     }
     .audit-dd-list {
-      max-height: 320px;
+      max-height: 300px;
+      overflow-x: hidden;
       overflow-y: auto;
-      padding: 4px 0;
+      scrollbar-width: thin;
+      scrollbar-color: #CBD5E1 transparent;
     }
+    .audit-dd-list::-webkit-scrollbar { width: 4px; }
+    .audit-dd-list::-webkit-scrollbar-track { background: transparent; }
+    .audit-dd-list::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
     .audit-dd-item {
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      padding: 9px 14px;
-      border-bottom: 1px solid #F8FAFC;
+      padding: 10px 14px;
+      border-bottom: 1px solid #F1F5F9;
       transition: background-color 120ms ease;
     }
-    .audit-dd-item:last-child {
-      border-bottom: none;
-    }
-    .audit-dd-item:hover {
-      background: #F8FAFC;
-    }
+    .audit-dd-item:last-child { border-bottom: none; }
+    .audit-dd-item:hover { background: #F8FAFC; }
     .audit-dd-dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 999px;
-      margin-top: 5px;
+      margin-top: 6px;
       flex-shrink: 0;
     }
     .audit-dd-summary {
-      font-size: 12.5px;
-      font-weight: 500;
-      color: #0F172A;
+      font-size: 13px;
       line-height: 1.4;
+      color: #0F172A;
+      white-space: normal;
       word-break: break-word;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
     }
     .audit-dd-sub {
       font-size: 11.5px;
@@ -611,6 +664,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       color: #B91C1C;
       font-size: 12px;
       line-height: 1.4;
+      word-break: break-word;
     }
     .dashboard-chart-header {
       display: flex;
@@ -2298,28 +2352,25 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
           </div>
         </div>
 
-        <div class="header-actions" style="display: flex; align-items: center; gap: 8px;">
-          <div class="admin-account-wrap" id="adminAccountWrap">
-            <button type="button" class="admin-account-btn" id="adminAccountTrigger" aria-haspopup="true" aria-expanded="false">
-              <span class="admin-account-avatar">${user.avatarText || 'GS'}</span>
-              <span class="admin-name" style="white-space: nowrap;">${user.fullName}</span>
-              <svg class="admin-account-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="6 9 12 15 18 9"></polyline>
+        <div class="header-actions" style="display: flex; align-items: center; gap: 4px;">
+          <div class="admin-history-wrap" id="adminHistoryWrap">
+            <button type="button" class="admin-history-btn" id="adminHistoryTrigger" title="Lịch sử chỉnh sửa" aria-label="Lịch sử chỉnh sửa" aria-haspopup="true" aria-expanded="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M12 7v5l4 2"/>
               </svg>
             </button>
 
             <div class="admin-audit-dropdown" id="adminAuditDropdown" role="menu" aria-label="Lịch sử chỉnh sửa">
               <div class="audit-dd-header">
                 <span class="audit-dd-title">Lịch sử chỉnh sửa</span>
-                <div class="audit-dd-meta">
-                  <span id="auditDdCount">Gần đây</span>
-                  <button type="button" class="audit-dd-refresh" id="auditDdRefreshBtn" title="Làm mới lịch sử" aria-label="Làm mới lịch sử">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="23 4 23 10 17 10"></polyline>
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                    </svg>
-                  </button>
-                </div>
+                <button type="button" class="audit-dd-refresh" id="auditDdRefreshBtn" title="Làm mới lịch sử" aria-label="Làm mới lịch sử">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                </button>
               </div>
               <div class="audit-dd-list" id="auditDdList">
                 <div class="audit-dd-empty">Đang tải lịch sử chỉnh sửa...</div>
@@ -2327,13 +2378,36 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
             </div>
           </div>
 
-          <a href="/project/logout" class="admin-logout-btn btn-logout" data-no-spa="true" title="Đăng xuất khỏi hệ thống" aria-label="Đăng xuất" onclick="handleLogout(event)">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-              <polyline points="16 17 21 12 16 7"></polyline>
-              <line x1="21" y1="12" x2="9" y2="12"></line>
-            </svg>
-          </a>
+          <span class="admin-header-divider" aria-hidden="true"></span>
+
+          <div class="admin-account-wrap" id="adminAccountWrap">
+            <button type="button" class="admin-account-btn" id="adminAccountTrigger" aria-haspopup="true" aria-expanded="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="7" r="4"/>
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              </svg>
+              <span class="admin-account-name">${user.fullName}</span>
+              <svg class="admin-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+
+            <div class="admin-user-dropdown" id="adminUserDropdown" role="menu" aria-label="Menu tài khoản">
+              <div class="user-dd-info">
+                <div class="user-dd-name">${user.username ? `${user.fullName} (${user.username})` : user.fullName}</div>
+                <div class="user-dd-role">${user.roleLabel || 'Quản trị viên'}</div>
+              </div>
+              <div class="user-dd-divider"></div>
+              <a href="/project/logout" class="user-dd-logout btn-logout" data-no-spa="true" onclick="handleLogout(event)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Đăng xuất</span>
+              </a>
+            </div>
+          </div>
         </div>
       </header>
 
@@ -2961,8 +3035,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       const chartTitleEl = document.getElementById('revenueChartTitleText');
       if (chartTitleEl) {
         chartTitleEl.innerText = isShiftMode
-          ? 'Doanh thu & Chỉ tiêu theo Ca trực (3D)'
-          : 'Doanh thu & Chỉ tiêu 6 Tháng (3D)';
+          ? 'Doanh thu & Chỉ tiêu theo Ca trực'
+          : 'Doanh thu & Chỉ tiêu 6 Tháng';
       }
 
       const shiftBarWrap = document.getElementById('dashboardShiftBarWrap');
@@ -3350,13 +3424,17 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
                 beta: 0
               },
               backgroundColor: 'transparent',
-              height: 220,
-              margin: [8, 10, 44, 10]
+              height: 260,
+              spacingBottom: 16,
+              margin: [6, 10, 70, 10]
             },
             title: { text: null },
             credits: { enabled: false },
             legend: {
               enabled: true,
+              verticalAlign: 'bottom',
+              margin: 24,
+              y: 8,
               itemStyle: { fontSize: '11px', color: '#64748B', fontWeight: '500' },
               itemHoverStyle: { color: '#0F172A' }
             },
@@ -3367,7 +3445,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
               pie: {
                 depth: 38,
                 innerSize: '36%',
-                size: '96%',
+                size: '70%',
+                center: ['50%', '38%'],
                 showInLegend: true,
                 allowPointSelect: true,
                 cursor: 'pointer',
@@ -3626,10 +3705,11 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       return '#0088FF';
     }
 
+    // Đây là code để điều phối 2 Dropdown tách biệt trên Header: Lịch sử chỉnh sửa (Icon Đồng hồ) và Menu tài khoản / Đăng xuất (Icon Người dùng + Admin)
+    // Cách code hoạt động: Rê chuột hoặc bấm vào Icon Lịch sử để tải GET /api/audit-logs; bấm hoặc rê vào cụm Admin để mở menu tài khoản; mở menu này tự động đóng menu kia
     let __auditLoading = false;
     async function loadAdminAuditLogs(force = false) {
       const listEl = document.getElementById('auditDdList');
-      const countEl = document.getElementById('auditDdCount');
       if (!listEl || (__auditLoading && !force)) return;
       __auditLoading = true;
       try {
@@ -3639,9 +3719,6 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
           throw new Error((payload && payload.message) || 'Không thể tải lịch sử chỉnh sửa từ MySQL.');
         }
         const items = Array.isArray(payload.data) ? payload.data : [];
-        if (countEl) {
-          countEl.innerText = items.length + ' mục gần nhất';
-        }
         if (items.length === 0) {
           listEl.innerHTML = '<div class="audit-dd-empty">Chưa có lịch sử chỉnh sửa nào được ghi nhận.</div>';
           return;
@@ -3658,7 +3735,6 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
           '</div>';
         }).join('');
       } catch (err) {
-        if (countEl) countEl.innerText = 'Lỗi tải';
         listEl.innerHTML = '<div class="audit-dd-error">' + escapeAuditHtml(err && err.message ? err.message : 'Không thể tải lịch sử chỉnh sửa từ máy chủ. Vui lòng kiểm tra kết nối MySQL và thử lại.') + '</div>';
       } finally {
         __auditLoading = false;
@@ -3666,22 +3742,48 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     function initAdminAuditDropdown() {
-      const wrap = document.getElementById('adminAccountWrap');
-      const trigger = document.getElementById('adminAccountTrigger');
+      const historyWrap = document.getElementById('adminHistoryWrap');
+      const historyTrigger = document.getElementById('adminHistoryTrigger');
+      const accountWrap = document.getElementById('adminAccountWrap');
+      const accountTrigger = document.getElementById('adminAccountTrigger');
       const refreshBtn = document.getElementById('auditDdRefreshBtn');
-      if (!wrap || !trigger) return;
 
-      wrap.addEventListener('mouseenter', () => {
-        loadAdminAuditLogs(false);
-      });
+      function closeHistory() {
+        if (historyWrap) historyWrap.classList.remove('is-pinned');
+        if (historyTrigger) historyTrigger.setAttribute('aria-expanded', 'false');
+      }
+      function closeAccount() {
+        if (accountWrap) accountWrap.classList.remove('is-pinned');
+        if (accountTrigger) accountTrigger.setAttribute('aria-expanded', 'false');
+      }
 
-      trigger.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const pinned = wrap.classList.toggle('is-pinned');
-        trigger.setAttribute('aria-expanded', pinned ? 'true' : 'false');
-        if (pinned) loadAdminAuditLogs(true);
-      });
+      if (historyWrap && historyTrigger) {
+        historyWrap.addEventListener('mouseenter', () => {
+          closeAccount();
+          loadAdminAuditLogs(false);
+        });
+        historyTrigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeAccount();
+          const pinned = historyWrap.classList.toggle('is-pinned');
+          historyTrigger.setAttribute('aria-expanded', pinned ? 'true' : 'false');
+          if (pinned) loadAdminAuditLogs(true);
+        });
+      }
+
+      if (accountWrap && accountTrigger) {
+        accountWrap.addEventListener('mouseenter', () => {
+          closeHistory();
+        });
+        accountTrigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeHistory();
+          const pinned = accountWrap.classList.toggle('is-pinned');
+          accountTrigger.setAttribute('aria-expanded', pinned ? 'true' : 'false');
+        });
+      }
 
       if (refreshBtn) {
         refreshBtn.addEventListener('click', (e) => {
@@ -3692,10 +3794,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       }
 
       document.addEventListener('click', (e) => {
-        if (!wrap.contains(e.target) && wrap.classList.contains('is-pinned')) {
-          wrap.classList.remove('is-pinned');
-          trigger.setAttribute('aria-expanded', 'false');
-        }
+        if (historyWrap && !historyWrap.contains(e.target)) closeHistory();
+        if (accountWrap && !accountWrap.contains(e.target)) closeAccount();
       });
     }
 
