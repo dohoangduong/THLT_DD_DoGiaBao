@@ -158,12 +158,13 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
   const isManager = user.role === 'BRANCH_MANAGER';
   const isAdmin = user.role === 'SUPER_ADMIN';
 
-  // Danh mục 7 menu quản lý với cấu hình phân quyền theo Role (RBAC)
+  // Đây là code để cấu hình danh mục 8 phân hệ quản trị trên Sidebar với tên gọi rút gọn đồng bộ tiêu đề trang và phân quyền RBAC
+  // Cách code hoạt động: Khai báo mảng allNavItems chứa id, đường dẫn, nhãn ngắn gọn và danh sách role được phép truy cập
   const allNavItems = [
     {
       id: 'dashboard',
       href: '/project',
-      label: 'Bảng điều khiển',
+      label: 'Tổng quan',
       icon: '<rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect>',
       roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
@@ -177,7 +178,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     {
       id: 'packages',
       href: '/project/packages',
-      label: 'Gói tập & Dịch vụ PT',
+      label: 'Gói tập & Dịch vụ',
       icon: '<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline>',
       roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
@@ -191,7 +192,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     {
       id: 'classes',
       href: '/project/classes',
-      label: 'Lịch lớp & Huấn luyện viên',
+      label: 'Lịch lớp & HLV',
       icon: '<rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line>',
       roles: ['STAFF_MORNING', 'STAFF_AFTERNOON', 'STAFF_EVENING', 'BRANCH_MANAGER', 'SUPER_ADMIN']
     },
@@ -205,7 +206,7 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     {
       id: 'vouchers',
       href: '/project/vouchers',
-      label: 'Chương trình Ưu đãi',
+      label: 'Ưu đãi',
       icon: '<line x1="19" y1="5" x2="5" y2="19"></line><circle cx="6.5" cy="6.5" r="2.5"></circle><circle cx="17.5" cy="17.5" r="2.5"></circle>',
       roles: ['SUPER_ADMIN']
     },
@@ -411,6 +412,259 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       display: flex;
       flex-direction: column;
       position: relative;
+      min-width: 0;
+      overflow: hidden;
+    }
+    #pageMainContent,
+    .kpi-grid > *,
+    .dashboard-charts-row > *,
+    .dashboard-bottom-row > * {
+      min-width: 0;
+    }
+    /* Đây là code để hiển thị / xử lý 2 nút icon nét mảnh (Lịch sử chỉnh sửa & Tài khoản) kèm 2 Dropdown tách biệt ở góc phải Header
+       Cách code hoạt động: Dùng nút nền trong suốt 34px, icon SVG stroke-width 1.5, vạch ngăn dọc 1px và vùng đệm vô hình ::after giúp rê chuột xuống Dropdown không bị tắt */
+    .admin-history-wrap,
+    .admin-account-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+    .admin-history-btn {
+      width: 34px;
+      height: 34px;
+      padding: 0;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .admin-history-btn:hover,
+    .admin-history-wrap.is-pinned .admin-history-btn {
+      background: #F1F5F9;
+      color: #0F172A;
+    }
+    .admin-account-btn {
+      height: 34px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: transparent;
+      border: 1px solid transparent;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: #475569;
+      font-family: var(--font-sans);
+      font-size: 13.5px;
+      font-weight: 500;
+      transition: background-color 150ms ease, color 150ms ease;
+    }
+    .admin-account-btn:hover,
+    .admin-account-wrap.is-pinned .admin-account-btn {
+      background: #F1F5F9;
+      color: #0F172A;
+    }
+    .admin-account-name {
+      color: #0F172A;
+      font-size: 13.5px;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .admin-account-chevron {
+      width: 14px;
+      height: 14px;
+      color: #94A3B8;
+      transition: transform 180ms ease;
+      flex-shrink: 0;
+    }
+    .admin-account-wrap:hover .admin-account-chevron,
+    .admin-account-wrap.is-pinned .admin-account-chevron {
+      transform: rotate(180deg);
+    }
+    .admin-header-divider {
+      width: 1px;
+      height: 18px;
+      background: #E2E8F0;
+      margin: 0 4px;
+      flex-shrink: 0;
+    }
+    .admin-audit-dropdown,
+    .admin-user-dropdown {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      background: #FFFFFF;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+      box-shadow: 0 12px 32px -4px rgba(15, 23, 42, 0.1), 0 4px 8px -2px rgba(15, 23, 42, 0.04);
+      z-index: 9600;
+      overflow: hidden;
+      opacity: 0;
+      transform: translateY(6px);
+      pointer-events: none;
+      transition: opacity 180ms cubic-bezier(0.22, 1, 0.36, 1), transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .admin-audit-dropdown {
+      width: 340px;
+    }
+    .admin-user-dropdown {
+      width: 200px;
+    }
+    .admin-history-wrap::after,
+    .admin-account-wrap::after {
+      content: '';
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      height: 10px;
+    }
+    .admin-history-wrap:hover .admin-audit-dropdown,
+    .admin-history-wrap.is-pinned .admin-audit-dropdown,
+    .admin-account-wrap:hover .admin-user-dropdown,
+    .admin-account-wrap.is-pinned .admin-user-dropdown {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    .user-dd-info {
+      padding: 10px 14px;
+    }
+    .user-dd-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: #0F172A;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-dd-role {
+      font-size: 11.5px;
+      color: #64748B;
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .user-dd-divider {
+      height: 1px;
+      background: #F1F5F9;
+    }
+    .user-dd-logout {
+      width: 100%;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      color: #334155;
+      background: transparent;
+      border: none;
+      text-decoration: none;
+      cursor: pointer;
+      box-sizing: border-box;
+      transition: background-color 140ms ease, color 140ms ease;
+    }
+    .user-dd-logout:hover {
+      background: #FEF2F2;
+      color: #DC2626;
+    }
+    .audit-dd-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: #F8FAFC;
+      border-bottom: 1px solid #F1F5F9;
+    }
+    .audit-dd-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+    }
+    .audit-dd-refresh {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      border: none;
+      background: transparent;
+      color: #94A3B8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: color 140ms ease, background-color 140ms ease;
+    }
+    .audit-dd-refresh:hover {
+      color: #0F172A;
+      background: #F1F5F9;
+    }
+    .audit-dd-list {
+      max-height: 300px;
+      overflow-x: hidden;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #CBD5E1 transparent;
+    }
+    .audit-dd-list::-webkit-scrollbar { width: 4px; }
+    .audit-dd-list::-webkit-scrollbar-track { background: transparent; }
+    .audit-dd-list::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+    .audit-dd-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #F1F5F9;
+      transition: background-color 120ms ease;
+    }
+    .audit-dd-item:last-child { border-bottom: none; }
+    .audit-dd-item:hover { background: #F8FAFC; }
+    .audit-dd-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      margin-top: 6px;
+      flex-shrink: 0;
+    }
+    .audit-dd-summary {
+      font-size: 13px;
+      line-height: 1.4;
+      color: #0F172A;
+      white-space: normal;
+      word-break: break-word;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+    }
+    .audit-dd-sub {
+      font-size: 11.5px;
+      color: #64748B;
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .audit-dd-empty {
+      padding: 22px 16px;
+      text-align: center;
+      font-size: 12.5px;
+      color: #64748B;
+    }
+    .audit-dd-error {
+      margin: 10px 14px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid #FECACA;
+      background: #FEF2F2;
+      color: #B91C1C;
+      font-size: 12px;
+      line-height: 1.4;
+      word-break: break-word;
     }
     .dashboard-chart-header {
       display: flex;
@@ -425,6 +679,85 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       display: flex;
       align-items: center;
       gap: 8px;
+    }
+    .dashboard-shift-bar-wrap {
+      max-height: 0;
+      opacity: 0;
+      transform: translateY(-6px);
+      overflow: hidden;
+      pointer-events: none;
+      margin-bottom: 0;
+      transition: opacity 180ms ease, transform 180ms ease, max-height 180ms ease, margin-bottom 180ms ease;
+    }
+    .dashboard-shift-bar-wrap.is-visible {
+      max-height: 64px;
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+      margin-bottom: 12px;
+    }
+    .dashboard-shift-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #F8FAFC;
+      border: 1px solid #E2E8F0;
+      border-radius: 10px;
+    }
+    .dashboard-shift-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dashboard-shift-btn {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: #475569;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 5px 11px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+    }
+    .dashboard-shift-btn:hover {
+      background: #FFFFFF;
+      color: #0F172A;
+      border-color: #E2E8F0;
+    }
+    .dashboard-shift-btn.is-active {
+      background: #EBF5FF;
+      color: #0088FF;
+      border-color: #BFDBFE;
+    }
+    .dashboard-shift-hours {
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748B;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      padding-left: 8px;
+      border-left: 1px solid #E2E8F0;
+    }
+    .dashboard-shift-error {
+      display: none;
+      margin-bottom: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid #FECACA;
+      background: #FEF2F2;
+      color: #B91C1C;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .dashboard-shift-error.is-visible {
+      display: block;
     }
 
     
@@ -1460,6 +1793,90 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       stroke-width: 2;
     }
 
+    .action-bar {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #475569;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+    }
+
+    .icon-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke-width: 1.75;
+      pointer-events: none;
+    }
+
+    .icon-btn:hover:not(:disabled):not(.is-disabled) {
+      background: #F1F5F9;
+      color: #0F172A;
+      border-color: #E2E8F0;
+    }
+
+    .icon-btn--primary:hover:not(:disabled):not(.is-disabled) {
+      background: #F0F7FF;
+      color: #0088FF;
+      border-color: #DBEAFE;
+    }
+
+    .icon-btn--danger:hover:not(:disabled):not(.is-disabled) {
+      background: #FEF2F2;
+      color: #DC2626;
+      border-color: #FECACA;
+    }
+
+    .icon-btn:disabled,
+    .icon-btn.is-disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      background: transparent;
+      border-color: transparent;
+      color: #94A3B8;
+    }
+
+    .pg-num-static {
+      min-width: 30px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 999px;
+      border: none;
+      background: transparent;
+      color: #64748B;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      font-variant-numeric: tabular-nums;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+
+    .pg-num-static:hover:not(.is-active) {
+      color: #0F172A;
+    }
+
+    .pg-num-static.is-active {
+      background: #0088FF;
+      color: #FFFFFF;
+      font-weight: 700;
+      box-shadow: 0 2px 6px rgba(0, 136, 255, 0.28);
+    }
+
     
     .table-pagination-footer,
     .pagination-bar {
@@ -1930,41 +2347,74 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     <div class="admin-content-area">
       <header class="admin-header">
         <div class="header-left">
-          <div class="header-breadcrumb header-operational-status" style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums;">
+          <div class="header-breadcrumb header-operational-status" style="display: flex; align-items: center; font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums;">
             <span id="headerLiveDate" class="header-realtime-clock" style="font-size: 13px; color: #334155; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.01em;">${getFormattedRealtimeClock()}</span>
-            ${resolvedBranchCount !== null ? `
-              <span style="color: #CBD5E1; user-select: none;">|</span>
-              <span id="headerBranchScope" style="font-size: 12.5px; color: #475569; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">Toàn bộ hệ thống (${resolvedBranchCount} chi nhánh)</span>
-            ` : ''}
           </div>
         </div>
 
-        <div class="header-actions" style="display: flex; align-items: center; gap: 10px;">
-          ${renderShiftHeader(user, isStaff, activeShift)}
-
-          <div class="admin-profile">
-            <div class="admin-avatar">${user.avatarText || 'GS'}</div>
-            <div class="admin-meta">
-              <span class="admin-name">${user.fullName}</span>
-              <span class="admin-role">${user.roleLabel || 'Quản trị viên'}</span>
-            </div>
-            <a href="/project/logout" class="btn-logout" data-no-spa="true" title="Đăng xuất khỏi hệ thống" onclick="handleLogout(event)" style="margin-left: 8px; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: #F1F5F9; color: #64748B; border: 1px solid #E2E8F0; text-decoration: none; transition: all 0.16s ease;">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                <polyline points="16 17 21 12 16 7"></polyline>
-                <line x1="21" y1="12" x2="9" y2="12"></line>
+        <div class="header-actions" style="display: flex; align-items: center; gap: 4px;">
+          <div class="admin-history-wrap" id="adminHistoryWrap">
+            <button type="button" class="admin-history-btn" id="adminHistoryTrigger" title="Lịch sử chỉnh sửa" aria-label="Lịch sử chỉnh sửa" aria-haspopup="true" aria-expanded="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                <path d="M3 3v5h5"/>
+                <path d="M12 7v5l4 2"/>
               </svg>
-            </a>
+            </button>
+
+            <div class="admin-audit-dropdown" id="adminAuditDropdown" role="menu" aria-label="Lịch sử chỉnh sửa">
+              <div class="audit-dd-header">
+                <span class="audit-dd-title">Lịch sử chỉnh sửa</span>
+                <button type="button" class="audit-dd-refresh" id="auditDdRefreshBtn" title="Làm mới lịch sử" aria-label="Làm mới lịch sử">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                  </svg>
+                </button>
+              </div>
+              <div class="audit-dd-list" id="auditDdList">
+                <div class="audit-dd-empty">Đang tải lịch sử chỉnh sửa...</div>
+              </div>
+            </div>
+          </div>
+
+          <span class="admin-header-divider" aria-hidden="true"></span>
+
+          <div class="admin-account-wrap" id="adminAccountWrap">
+            <button type="button" class="admin-account-btn" id="adminAccountTrigger" aria-haspopup="true" aria-expanded="false">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="7" r="4"/>
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              </svg>
+              <span class="admin-account-name">${user.fullName}</span>
+              <svg class="admin-account-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m6 9 6 6 6-6"/>
+              </svg>
+            </button>
+
+            <div class="admin-user-dropdown" id="adminUserDropdown" role="menu" aria-label="Menu tài khoản">
+              <div class="user-dd-info">
+                <div class="user-dd-name">${user.username ? `${user.fullName} (${user.username})` : user.fullName}</div>
+                <div class="user-dd-role">${user.roleLabel || 'Quản trị viên'}</div>
+              </div>
+              <div class="user-dd-divider"></div>
+              <a href="/project/logout" class="user-dd-logout btn-logout" data-no-spa="true" onclick="handleLogout(event)">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                  <polyline points="16 17 21 12 16 7"/>
+                  <line x1="21" y1="12" x2="9" y2="12"/>
+                </svg>
+                <span>Đăng xuất</span>
+              </a>
+            </div>
           </div>
         </div>
       </header>
 
       <main class="admin-main" id="adminMainArea">
-        <div class="breadcrumb-row">
+        <div class="breadcrumb-row" style="margin-bottom: 16px;">
           <div class="breadcrumb-text">
-            <span id="breadcrumbPath">Gays Station / ${breadcrumb}</span>
-            <strong id="pageHeadingTitle">${title}</strong>
-            ${subtitle ? `<p id="pageHeadingSubtitle" style="font-size: 13px; color: #64748B; margin: 4px 0 0;">${subtitle}</p>` : ''}
+            <h1 id="pageHeadingTitle" style="margin: 0; font-size: 21px; font-weight: 800; color: var(--text-main); letter-spacing: -0.3px;">${title}</h1>
           </div>
           ${headerActions ? `<div class="breadcrumb-actions" style="display: flex; align-items: center; gap: 10px;">${headerActions}</div>` : ''}
         </div>
@@ -2086,108 +2536,67 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       }
     }
 
+    // Đây là code để xử lý chuyển đổi ca trực an toàn trong phần Theo Ca trực của Dashboard mà không phụ thuộc Header cũ
+    // Cách code hoạt động: Đồng bộ trạng thái nút ca trực trong #dashboardShiftBar, cập nhật nhãn khung giờ, lưu cookie/localStorage và làm mới biểu đồ 3D + KPI; tự động bỏ qua an toàn nếu phần tử không tồn tại ở các trang con
     const SHIFT_HOURS_MAP = {
       morning: 'Khung giờ: 06:00 – 14:00',
       afternoon: 'Khung giờ: 14:00 – 22:00',
+      evening: 'Khung giờ: 22:00 – 06:00',
       night: 'Khung giờ: 22:00 – 06:00'
     };
 
-    
-    function animateLiquidGlassPill(pill, targetBtn) {
-      if (!pill || !targetBtn) return;
-
-      const targetLeft = targetBtn.offsetLeft;
-      const targetWidth = targetBtn.offsetWidth || 86;
-      const scaleRatio = targetWidth / 86;
-      const prevLeft = parseFloat(pill.dataset.x || '0');
-
-      if (Math.abs(targetLeft - prevLeft) > 3) {
-        pill.classList.add('is-morphing');
-        pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + (scaleRatio * 1.1).toFixed(3) + ') scaleY(0.94)';
-        pill.dataset.x = String(targetLeft);
-        setTimeout(() => {
-          pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
-          pill.classList.remove('is-morphing');
-        }, 170);
-      } else {
-        pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
-        pill.dataset.x = String(targetLeft);
-      }
+    function normalizeDashboardShiftKey(shiftKey) {
+      if (shiftKey === 'night' || shiftKey === 'evening') return 'evening';
+      if (shiftKey === 'afternoon') return 'afternoon';
+      return 'morning';
     }
 
     function initWorkingShift() {
-      const switcher = document.getElementById('shiftSwitcherBar');
-      if (!switcher) return;
-      if (switcher.classList.contains('shift-switcher-locked')) return;
-
-      const activeBtn = switcher.querySelector('.shift-btn.is-active') || switcher.querySelector('.shift-btn');
-      const current = activeBtn ? activeBtn.getAttribute('data-shift') : (localStorage.getItem('ACTIVE_SHIFT') || 'morning');
-      const targetBtn = switcher.querySelector('.shift-btn[data-shift="' + current + '"]') || activeBtn;
+      const bar = document.getElementById('dashboardShiftBar');
+      if (!bar) return;
+      const activeBtn = bar.querySelector('.dashboard-shift-btn.is-active') || bar.querySelector('.dashboard-shift-btn');
+      const rawShift = activeBtn ? activeBtn.getAttribute('data-shift') : (localStorage.getItem('ACTIVE_SHIFT') || 'morning');
+      const current = normalizeDashboardShiftKey(rawShift);
+      const targetBtn = bar.querySelector('.dashboard-shift-btn[data-shift="' + current + '"]') || activeBtn;
       if (targetBtn) {
         applyWorkingShiftUI(current, targetBtn, false);
       }
     }
 
     function setWorkingShift(shiftKey, btn) {
-      if (!shiftKey || !btn) return;
-      localStorage.setItem('ACTIVE_SHIFT', shiftKey);
-      document.cookie = 'gs_shift=' + shiftKey + '; Path=/; SameSite=Lax; max-age=604800';
-      document.cookie = 'gs_active_shift=' + shiftKey + '; Path=/; SameSite=Lax; max-age=604800';
-      applyWorkingShiftUI(shiftKey, btn, true);
+      if (!shiftKey) return;
+      const normalized = normalizeDashboardShiftKey(shiftKey);
+      try { localStorage.setItem('ACTIVE_SHIFT', normalized); } catch (_) {}
+      document.cookie = 'gs_shift=' + normalized + '; Path=/; SameSite=Lax; max-age=604800';
+      document.cookie = 'gs_active_shift=' + normalized + '; Path=/; SameSite=Lax; max-age=604800';
 
-      if (window.location.pathname.includes('/project/handover')) {
-        const mapped = (shiftKey === 'night') ? 'evening' : shiftKey;
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.get('shift') !== mapped) {
-          urlParams.set('shift', mapped);
-          window.location.href = '/project/handover?' + urlParams.toString();
-          return;
-        }
-      }
+      const bar = document.getElementById('dashboardShiftBar');
+      const targetBtn = btn || (bar ? bar.querySelector('.dashboard-shift-btn[data-shift="' + normalized + '"]') : null);
+      applyWorkingShiftUI(normalized, targetBtn, true);
 
-      window.dispatchEvent(new CustomEvent('shiftChanged', { detail: { shift: shiftKey } }));
+      window.dispatchEvent(new CustomEvent('shiftChanged', { detail: { shift: normalized } }));
       if (typeof updateDashboardShiftData === 'function') {
-        updateDashboardShiftData(shiftKey);
+        updateDashboardShiftData(normalized);
       }
       if (typeof window.initDashboardCharts === 'function') {
-        window.initDashboardCharts(shiftKey);
-      }
-      const filterShift = document.getElementById('filterShift');
-      if (filterShift) {
-        const mapped = (shiftKey === 'night') ? 'evening' : shiftKey;
-        if (filterShift.value !== mapped) {
-          filterShift.value = mapped;
-          if (typeof window.updateHandoverShiftFilter === 'function') {
-            window.updateHandoverShiftFilter(mapped);
-          }
-        }
+        window.initDashboardCharts(normalized);
       }
     }
+    window.setWorkingShift = setWorkingShift;
 
     function applyWorkingShiftUI(shiftKey, targetBtn, animate = true) {
-      const switcher = document.getElementById('shiftSwitcherBar');
-      if (!switcher || !targetBtn) return;
-
-      switcher.querySelectorAll('.shift-btn').forEach(btn => {
-        btn.classList.toggle('is-active', btn.getAttribute('data-shift') === shiftKey);
-      });
-      const pill = document.getElementById('shiftSlimePill');
-      if (pill) {
-        if (animate) {
-          animateLiquidGlassPill(pill, targetBtn);
-        } else {
-          const targetLeft = targetBtn.offsetLeft;
-          const scaleRatio = (targetBtn.offsetWidth || 86) / 86;
-          pill.style.transition = 'none';
-          pill.style.transform = 'translate3d(' + targetLeft + 'px, 0, 0) scaleX(' + scaleRatio.toFixed(3) + ') scaleY(1)';
-          pill.dataset.x = String(targetLeft);
-          void pill.offsetWidth;
-          pill.style.transition = '';
-        }
+      const normalized = normalizeDashboardShiftKey(shiftKey);
+      const bar = document.getElementById('dashboardShiftBar');
+      if (bar) {
+        bar.querySelectorAll('.dashboard-shift-btn').forEach(btn => {
+          const btnShift = normalizeDashboardShiftKey(btn.getAttribute('data-shift'));
+          btn.classList.toggle('is-active', btnShift === normalized);
+          btn.setAttribute('aria-pressed', btnShift === normalized ? 'true' : 'false');
+        });
       }
-      const timeBadge = document.getElementById('shiftTimeBadge');
-      if (timeBadge && SHIFT_HOURS_MAP[shiftKey]) {
-        timeBadge.innerText = SHIFT_HOURS_MAP[shiftKey];
+      const timeBadge = document.getElementById('dashboardShiftHours');
+      if (timeBadge && SHIFT_HOURS_MAP[normalized]) {
+        timeBadge.innerText = SHIFT_HOURS_MAP[normalized];
       }
     }
 
@@ -2334,6 +2743,57 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
     }
 
     
+    // Đây là code để kết xuất thanh phân trang chuẩn bo tròn thống nhất giữa /project/user, /project/packages và /project/contracts
+    // Cách code hoạt động: Hiển thị tổng số bản ghi bên trái, cụm nút mũi tên lùi/tiến và dải số trang bo tròn nền #0088FF cho trang hiện tại bên phải
+    function renderStandardPaginationBar(containerEl, opts) {
+      if (!containerEl || !opts) return;
+      const totalItems = Number(opts.totalItems || 0);
+      const perPage = Math.max(1, Number(opts.perPage || 6));
+      const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+      const currentPage = Math.min(Math.max(1, Number(opts.currentPage || 1)), totalPages);
+      const itemLabel = opts.itemLabel || 'bản ghi';
+      const fnName = opts.onPageFnName || '';
+
+      containerEl.className = 'pagination-bar';
+      containerEl.removeAttribute('style');
+
+      if (totalItems === 0) {
+        containerEl.innerHTML =
+          '<div class="pagination-left"><span class="pagination-info-text" style="font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> ' + itemLabel + '</span></div>' +
+          '<div class="pagination-right"></div>';
+        return;
+      }
+
+      const startIdx = (currentPage - 1) * perPage + 1;
+      const endIdx = Math.min(currentPage * perPage, totalItems);
+      const prevDisabled = currentPage <= 1 ? 'disabled' : '';
+      const nextDisabled = currentPage >= totalPages ? 'disabled' : '';
+      const prevClick = currentPage > 1 && fnName ? ' onclick="' + fnName + '(' + (currentPage - 1) + ')"' : '';
+      const nextClick = currentPage < totalPages && fnName ? ' onclick="' + fnName + '(' + (currentPage + 1) + ')"' : '';
+
+      let numsHtml = '';
+      for (let p = 1; p <= totalPages; p++) {
+        const isAct = p === currentPage;
+        const clickAttr = fnName ? ' onclick="' + fnName + '(' + p + ')"' : '';
+        numsHtml += '<button type="button" class="pg-num-static' + (isAct ? ' is-active' : '') + '"' + clickAttr + '>' + p + '</button>';
+      }
+
+      containerEl.innerHTML =
+        '<div class="pagination-left">' +
+          '<span class="pagination-info-text" style="font-variant-numeric: tabular-nums;">Hiển thị <b>' + startIdx + ' - ' + endIdx + '</b> trên tổng số <b>' + totalItems + '</b> ' + itemLabel + '</span>' +
+        '</div>' +
+        '<div class="pagination-right">' +
+          '<button type="button" class="pg-btn" title="Trang trước" ' + prevDisabled + prevClick + '>' +
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+          '</button>' +
+          '<div class="page-numbers-track">' + numsHtml + '</div>' +
+          '<button type="button" class="pg-btn" title="Trang sau" ' + nextDisabled + nextClick + '>' +
+            '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>' +
+          '</button>' +
+        '</div>';
+    }
+    window.renderStandardPaginationBar = renderStandardPaginationBar;
+
     function initTablePagination(tableSelector, rowsPerPage = 5, label = '') {
       const table = typeof tableSelector === 'string' ? document.querySelector(tableSelector) : tableSelector;
       if (!table || table.getAttribute('data-custom-pagination') === 'true') return;
@@ -2560,15 +3020,42 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       }
     }
 
+    // Đây là code để chuyển đổi giữa chế độ biểu đồ 6 Tháng và Theo Ca trực trên Dashboard Tổng quan
+    // Cách code hoạt động: Bật/tắt thanh chọn ca #dashboardShiftBarWrap với hiệu ứng opacity + translateY 180ms, cập nhật tiêu đề biểu đồ và vẽ lại Highcharts 3D đồng bộ dữ liệu MySQL theo ca đang chọn
     function switchRevenueChartMode(mode) {
-      window.currentRevenueChartMode = mode;
+      window.currentRevenueChartMode = mode === 'shifts' ? 'shifts' : 'months';
+      const isShiftMode = window.currentRevenueChartMode === 'shifts';
       const btn6 = document.getElementById('btnFilter6Months');
       const btnShifts = document.getElementById('btnFilterShifts');
       if (btn6 && btnShifts) {
-        btn6.classList.toggle('is-active', mode === 'months');
-        btnShifts.classList.toggle('is-active', mode === 'shifts');
+        btn6.classList.toggle('is-active', !isShiftMode);
+        btnShifts.classList.toggle('is-active', isShiftMode);
       }
-      const savedShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+
+      const chartTitleEl = document.getElementById('revenueChartTitleText');
+      if (chartTitleEl) {
+        chartTitleEl.innerText = isShiftMode
+          ? 'Doanh thu & Chỉ tiêu theo Ca trực'
+          : 'Doanh thu & Chỉ tiêu 6 Tháng';
+      }
+
+      const shiftBarWrap = document.getElementById('dashboardShiftBarWrap');
+      if (shiftBarWrap) {
+        shiftBarWrap.classList.toggle('is-visible', isShiftMode);
+        shiftBarWrap.setAttribute('aria-hidden', isShiftMode ? 'false' : 'true');
+      }
+
+      let savedShift = 'morning';
+      try {
+        savedShift = normalizeDashboardShiftKey(localStorage.getItem('ACTIVE_SHIFT') || 'morning');
+      } catch (_) {}
+
+      if (isShiftMode) {
+        applyWorkingShiftUI(savedShift, null, false);
+        if (typeof updateDashboardShiftData === 'function') {
+          updateDashboardShiftData(savedShift);
+        }
+      }
       if (typeof window.initDashboardCharts === 'function') {
         window.initDashboardCharts(savedShift);
       }
@@ -2655,10 +3142,40 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       return window.SHIFT_SYNC_DATA || SHIFT_SYNC_DATA;
     }
 
+    // Đây là code để cập nhật đồng bộ dữ liệu KPI, bảng công nợ và 3 biểu đồ 3D theo ca trực đã chọn từ MySQL
+    // Cách code hoạt động: Đọc dữ liệu ca từ window.SHIFT_SYNC_DATA (fallback an toàn sang SHIFT_SYNC_DATA), kiểm tra tồn tại phần tử DOM trước khi ghi và hiển thị thông báo lỗi tiếng Việt rõ ràng nếu thiếu dữ liệu hoặc lỗi vẽ biểu đồ
+    function showDashboardShiftError(message) {
+      const errEl = document.getElementById('dashboardShiftErrorBanner');
+      if (errEl) {
+        errEl.innerText = message;
+        errEl.classList.add('is-visible');
+      }
+      if (typeof showToast === 'function') {
+        showToast(message, 'error');
+      }
+    }
+
+    function clearDashboardShiftError() {
+      const errEl = document.getElementById('dashboardShiftErrorBanner');
+      if (errEl) {
+        errEl.innerText = '';
+        errEl.classList.remove('is-visible');
+      }
+    }
+
     function updateDashboardShiftData(shiftKey) {
-      shiftKey = shiftKey || localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+      try {
+        shiftKey = normalizeDashboardShiftKey(shiftKey || localStorage.getItem('ACTIVE_SHIFT') || 'morning');
+      } catch (_) {
+        shiftKey = 'morning';
+      }
       const syncStore = getShiftSyncData();
-      const info = syncStore[shiftKey] || syncStore.morning;
+      const info = syncStore && (syncStore[shiftKey] || syncStore.morning);
+      if (!info) {
+        showDashboardShiftError('Không thể tải dữ liệu biểu đồ theo ca trực từ MySQL. Vui lòng kiểm tra kết nối máy chủ và thử lại.');
+        return;
+      }
+      clearDashboardShiftError();
       
       const bannerText = document.getElementById('dashboardShiftBannerText');
       if (bannerText) bannerText.innerText = info.banner;
@@ -2907,13 +3424,17 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
                 beta: 0
               },
               backgroundColor: 'transparent',
-              height: 220,
-              margin: [8, 10, 44, 10]
+              height: 260,
+              spacingBottom: 16,
+              margin: [6, 10, 70, 10]
             },
             title: { text: null },
             credits: { enabled: false },
             legend: {
               enabled: true,
+              verticalAlign: 'bottom',
+              margin: 24,
+              y: 8,
               itemStyle: { fontSize: '11px', color: '#64748B', fontWeight: '500' },
               itemHoverStyle: { color: '#0F172A' }
             },
@@ -2924,7 +3445,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
               pie: {
                 depth: 38,
                 innerSize: '36%',
-                size: '96%',
+                size: '70%',
+                center: ['50%', '38%'],
                 showInLegend: true,
                 allowPointSelect: true,
                 cursor: 'pointer',
@@ -3045,21 +3567,15 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
             const newModals = doc.getElementById('pageModalsContainer');
             const newTitle = doc.querySelector('title');
             const newHeading = doc.getElementById('pageHeadingTitle');
-            const newBreadcrumb = doc.getElementById('breadcrumbPath');
             const newBreadcrumbRow = doc.querySelector('.breadcrumb-row');
-            const newHeaderScope = doc.getElementById('headerBranchScope');
 
             if (newContent) document.getElementById('pageMainContent').innerHTML = newContent.innerHTML;
             if (newModals) document.getElementById('pageModalsContainer').innerHTML = newModals.innerHTML;
             if (newTitle) document.title = newTitle.innerText;
-            if (newHeaderScope && document.getElementById('headerBranchScope')) {
-              document.getElementById('headerBranchScope').innerText = newHeaderScope.innerText;
-            }
             if (newBreadcrumbRow && document.querySelector('.breadcrumb-row')) {
               document.querySelector('.breadcrumb-row').innerHTML = newBreadcrumbRow.innerHTML;
             } else {
               if (newHeading && document.getElementById('pageHeadingTitle')) document.getElementById('pageHeadingTitle').innerText = newHeading.innerText;
-              if (newBreadcrumb && document.getElementById('breadcrumbPath')) document.getElementById('breadcrumbPath').innerText = newBreadcrumb.innerText;
             }
 
             window.scrollTo({ top: 0, behavior: 'instant' });
@@ -3082,8 +3598,11 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
               initAllTablePaginations();
               startHeaderRealtimeClock();
               if (href === '/project' || href === '/project/' || href === '/admin') {
+                window.currentRevenueChartMode = 'months';
+                initWorkingShift();
                 if (typeof window.initDashboardCharts === 'function') {
-                  const savedShift = localStorage.getItem('ACTIVE_SHIFT') || 'morning';
+                  let savedShift = 'morning';
+                  try { savedShift = normalizeDashboardShiftKey(localStorage.getItem('ACTIVE_SHIFT') || 'morning'); } catch (_) {}
                   window.initDashboardCharts(savedShift);
                 }
               }
@@ -3125,6 +3644,161 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       window.location.reload();
     });
 
+    // Đây là code để tự động gọi Highcharts.reflow() mượt mà khi Sidebar đóng/mở hoặc kích thước vùng nội dung thay đổi
+    // Cách code hoạt động: Gắn ResizeObserver với debounce 60ms lên #adminMainArea và lắng nghe transitionend của Sidebar để co giãn mọi biểu đồ 3D khớp 100% khung nhìn
+    let __chartReflowDebounceTimer = null;
+    function scheduleChartsReflow() {
+      if (__chartReflowDebounceTimer) clearTimeout(__chartReflowDebounceTimer);
+      __chartReflowDebounceTimer = setTimeout(() => {
+        reflowContentAfterSidebarResize();
+      }, 60);
+    }
+
+    function setupDashboardResizeObserver() {
+      const mainArea = document.getElementById('adminMainArea');
+      if (mainArea && typeof ResizeObserver !== 'undefined' && !window.__gsMainResizeObserver) {
+        window.__gsMainResizeObserver = new ResizeObserver(() => {
+          scheduleChartsReflow();
+        });
+        window.__gsMainResizeObserver.observe(mainArea);
+      }
+      const sidebar = document.querySelector('.admin-sidebar');
+      if (sidebar && !sidebar.dataset.reflowBound) {
+        sidebar.dataset.reflowBound = '1';
+        sidebar.addEventListener('transitionend', (e) => {
+          if (e.propertyName === 'width' || e.propertyName === 'flex-basis') {
+            scheduleChartsReflow();
+          }
+        });
+      }
+      if (!window.__gsWindowResizeBound) {
+        window.__gsWindowResizeBound = true;
+        window.addEventListener('resize', scheduleChartsReflow);
+      }
+    }
+
+    // Đây là code để tải và hiển thị Dropdown Lịch sử chỉnh sửa gần đây khi rê chuột hoặc bấm vào nút Admin trên Header
+    // Cách code hoạt động: Gọi GET /api/audit-logs?limit=10 mỗi khi mở dropdown hoặc bấm làm mới, phân màu chấm chỉ báo theo actionType và hiển thị thông báo lỗi tiếng Việt gọn nếu mất kết nối MySQL
+    function escapeAuditHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatAuditTimestamp(raw) {
+      if (!raw) return '';
+      const d = new Date(raw);
+      if (Number.isNaN(d.getTime())) return String(raw);
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      return hh + ':' + mi + ' ' + dd + '/' + mm;
+    }
+
+    function getAuditDotColor(actionType) {
+      const t = String(actionType || '').toUpperCase();
+      if (t === 'DELETE' || t === 'LOCK') return '#DC2626';
+      if (t === 'PAYMENT' || t === 'HANDOVER') return '#16A34A';
+      return '#0088FF';
+    }
+
+    // Đây là code để điều phối 2 Dropdown tách biệt trên Header: Lịch sử chỉnh sửa (Icon Đồng hồ) và Menu tài khoản / Đăng xuất (Icon Người dùng + Admin)
+    // Cách code hoạt động: Rê chuột hoặc bấm vào Icon Lịch sử để tải GET /api/audit-logs; bấm hoặc rê vào cụm Admin để mở menu tài khoản; mở menu này tự động đóng menu kia
+    let __auditLoading = false;
+    async function loadAdminAuditLogs(force = false) {
+      const listEl = document.getElementById('auditDdList');
+      if (!listEl || (__auditLoading && !force)) return;
+      __auditLoading = true;
+      try {
+        const res = await fetch('/api/audit-logs?limit=10', { credentials: 'same-origin' });
+        const payload = await res.json();
+        if (!res.ok || !payload || !payload.success) {
+          throw new Error((payload && payload.message) || 'Không thể tải lịch sử chỉnh sửa từ MySQL.');
+        }
+        const items = Array.isArray(payload.data) ? payload.data : [];
+        if (items.length === 0) {
+          listEl.innerHTML = '<div class="audit-dd-empty">Chưa có lịch sử chỉnh sửa nào được ghi nhận.</div>';
+          return;
+        }
+        listEl.innerHTML = items.map((item) => {
+          const dotColor = getAuditDotColor(item.actionType);
+          const timeText = formatAuditTimestamp(item.createdAt);
+          return '<div class="audit-dd-item">' +
+            '<span class="audit-dd-dot" style="background: ' + dotColor + ';"></span>' +
+            '<div style="min-width: 0; flex: 1;">' +
+              '<div class="audit-dd-summary">' + escapeAuditHtml(item.summary) + '</div>' +
+              '<div class="audit-dd-sub">' + escapeAuditHtml(item.actorName || 'Admin') + ' &middot; ' + escapeAuditHtml(timeText) + '</div>' +
+            '</div>' +
+          '</div>';
+        }).join('');
+      } catch (err) {
+        listEl.innerHTML = '<div class="audit-dd-error">' + escapeAuditHtml(err && err.message ? err.message : 'Không thể tải lịch sử chỉnh sửa từ máy chủ. Vui lòng kiểm tra kết nối MySQL và thử lại.') + '</div>';
+      } finally {
+        __auditLoading = false;
+      }
+    }
+
+    function initAdminAuditDropdown() {
+      const historyWrap = document.getElementById('adminHistoryWrap');
+      const historyTrigger = document.getElementById('adminHistoryTrigger');
+      const accountWrap = document.getElementById('adminAccountWrap');
+      const accountTrigger = document.getElementById('adminAccountTrigger');
+      const refreshBtn = document.getElementById('auditDdRefreshBtn');
+
+      function closeHistory() {
+        if (historyWrap) historyWrap.classList.remove('is-pinned');
+        if (historyTrigger) historyTrigger.setAttribute('aria-expanded', 'false');
+      }
+      function closeAccount() {
+        if (accountWrap) accountWrap.classList.remove('is-pinned');
+        if (accountTrigger) accountTrigger.setAttribute('aria-expanded', 'false');
+      }
+
+      if (historyWrap && historyTrigger) {
+        historyWrap.addEventListener('mouseenter', () => {
+          closeAccount();
+          loadAdminAuditLogs(false);
+        });
+        historyTrigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeAccount();
+          const pinned = historyWrap.classList.toggle('is-pinned');
+          historyTrigger.setAttribute('aria-expanded', pinned ? 'true' : 'false');
+          if (pinned) loadAdminAuditLogs(true);
+        });
+      }
+
+      if (accountWrap && accountTrigger) {
+        accountWrap.addEventListener('mouseenter', () => {
+          closeHistory();
+        });
+        accountTrigger.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          closeHistory();
+          const pinned = accountWrap.classList.toggle('is-pinned');
+          accountTrigger.setAttribute('aria-expanded', pinned ? 'true' : 'false');
+        });
+      }
+
+      if (refreshBtn) {
+        refreshBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          loadAdminAuditLogs(true);
+        });
+      }
+
+      document.addEventListener('click', (e) => {
+        if (historyWrap && !historyWrap.contains(e.target)) closeHistory();
+        if (accountWrap && !accountWrap.contains(e.target)) closeAccount();
+      });
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       initAdminSidebar();
       setupSpaNavigation();
@@ -3132,6 +3806,8 @@ function renderLayout({ title = 'Hệ thống Quản lý', activeNav = 'dashboar
       initAllTablePaginations();
       setTimeout(() => updateSidebarSlime(false), 60);
       startHeaderRealtimeClock();
+      setupDashboardResizeObserver();
+      initAdminAuditDropdown();
 
       let savedShift = 'morning';
       try {

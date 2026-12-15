@@ -29,16 +29,17 @@ function escapeHtml(val) {
     .replace(/'/g, '&#39;');
 }
 
-// Đây là code để hiển thị các thẻ Modal của trang Hợp đồng (Đăng ký mô-đun 3 bước, Chỉnh sửa hợp đồng và Modal 2 Tab Nâng hạng / Mua & Trừ lượt Add-on)
-// Cách code hoạt động: Dùng Flexbox cột max-height 90vh với tiêu đề và chân Modal cố định, phần nội dung cuộn độc lập để toàn bộ bảng tính 4 dòng luôn hiển thị trọn vẹn
+// Đây là code để hiển thị các thẻ Modal của trang Hợp đồng theo phong cách tối giản (chỉ lọc nhóm Hạng thẻ hội viên vào Gói chính đăng ký và bỏ tiêu đề BƯỚC 1/2/3 màu xanh)
+// Cách code hoạt động: Lọc mainPackages chỉ gồm category === 'MEMBERSHIP', phân khu bằng tiêu đề đơn sắc 01/02/03 kèm đường kẻ mảnh và định dạng số tiền dấu chấm ngăn nghìn
 function renderContractModals(users = [], packages = [], branches = []) {
-  const mainPackages = packages.filter((p) => p.isActive && (p.category === 'MEMBERSHIP' || p.category === 'COMBO' || p.category === 'PT'));
+  const membershipOnly = packages.filter((p) => p.isActive && p.category === 'MEMBERSHIP');
+  const mainPackages = membershipOnly.length > 0 ? membershipOnly : packages.filter((p) => p.isActive);
   const bundleOptionalPackages = packages.filter((p) => p.isActive && (p.category === 'ADDON' || p.category === 'PT'));
 
   return `
     <!-- Modal Đăng ký Mới / Chỉnh sửa Hợp đồng -->
     <div id="contractModal" class="modal-overlay" onclick="if(event.target === this) closeContractModal()">
-      <div class="modal-card" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
+      <div class="modal-card" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;">
         <div class="modal-header" style="flex-shrink: 0; border-bottom: 1px solid #E2E8F0; background: #FFFFFF;">
           <h3 id="contractModalTitle" style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Tạo hợp đồng mới</h3>
           <button type="button" class="modal-close-btn" onclick="closeContractModal()">&times;</button>
@@ -58,7 +59,10 @@ function renderContractModals(users = [], packages = [], branches = []) {
             <input type="hidden" id="contractIdField" value="">
             <input type="hidden" id="contractType" value="membership">
 
-            <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin-bottom: 8px; text-transform: uppercase;">Bước 1: Chọn Hội viên &amp; Chi nhánh</div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #0F172A; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid #E2E8F0;">
+              <span style="color: #94A3B8; font-variant-numeric: tabular-nums;">01</span>
+              <span>Hội viên &amp; Chi nhánh</span>
+            </div>
             <div class="form-grid-3">
               <div class="form-group">
                 <label class="form-label">Mã hợp đồng<span class="req">*</span></label>
@@ -79,16 +83,20 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin: 6px 0 8px; text-transform: uppercase;">Bước 2: Chọn 1 Gói chính &amp; Thời hạn</div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #0F172A; padding-bottom: 6px; margin: 12px 0 10px; border-bottom: 1px solid #E2E8F0;">
+              <span style="color: #94A3B8; font-variant-numeric: tabular-nums;">02</span>
+              <span>Gói đăng ký &amp; Thanh toán</span>
+            </div>
             <div class="form-grid-2">
               <div class="form-group">
                 <label class="form-label">Gói chính đăng ký<span class="req">*</span></label>
                 <select id="contractPackageSelect" class="form-select" required onchange="onContractPackageChange()">
                   ${mainPackages.map((p) => {
                     const days = p.durationDays || (p.sessionCount ? 90 : 30);
-                    return `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-type="${escapeHtml(p.type)}" data-category="${escapeHtml(p.category)}" data-days="${days}">${escapeHtml(p.name)} (${escapeHtml(p.categoryLabel)}) - ${formatCurrency(p.price)}</option>`;
+                    return `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-type="${escapeHtml(p.type)}" data-category="${escapeHtml(p.category)}" data-tier="${Number(p.tierLevel || 0)}" data-days="${days}">${escapeHtml(p.name)} — ${formatCurrency(p.price)}</option>`;
                   }).join('')}
                 </select>
+                <div id="contractPkgFallbackNote" style="display: none; font-size: 11.5px; color: #64748B; margin-top: 4px; line-height: 1.35;"></div>
               </div>
               <div class="form-group">
                 <label class="form-label">Hình thức thanh toán tại quầy</label>
@@ -102,11 +110,11 @@ function renderContractModals(users = [], packages = [], branches = []) {
             <div class="form-grid-3">
               <div class="form-group">
                 <label class="form-label">Giá trị gói chính (VNĐ)<span class="req">*</span></label>
-                <input type="number" id="contractPrice" class="form-input" min="0" required oninput="onContractFinanceChange()">
+                <input type="text" inputmode="numeric" id="contractPrice" class="form-input" style="font-variant-numeric: tabular-nums;" required oninput="formatContractMoneyInput(this); onContractFinanceChange()">
               </div>
               <div class="form-group">
                 <label class="form-label">Thanh toán gói chính (VNĐ)</label>
-                <input type="number" id="contractPaid" class="form-input" min="0" value="0" oninput="onContractFinanceChange()">
+                <input type="text" inputmode="numeric" id="contractPaid" class="form-input" style="font-variant-numeric: tabular-nums;" value="0" oninput="formatContractMoneyInput(this); onContractFinanceChange()">
               </div>
               <div class="form-group">
                 <label class="form-label">Trạng thái HĐ</label>
@@ -118,9 +126,9 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <div id="contractDebtHint" style="display: none; margin: -4px 0 12px; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; align-items: center; gap: 6px;">
+            <div id="contractDebtHint" style="display: none; margin: -4px 0 12px; padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; align-items: center; gap: 6px;">
               <span id="contractDebtDot" style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;"></span>
-              <span id="contractDebtText">Số tiền còn nợ: 0 ₫</span>
+              <span id="contractDebtText">Số tiền còn nợ: 0 đ</span>
             </div>
 
             <div class="form-grid-2">
@@ -134,29 +142,31 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <!-- Bước 3: Tùy chọn bán kèm PT / Dịch vụ đi kèm (chỉ hiển thị khi tạo mới) -->
-            <div id="modularBundleSection" style="margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; background: #F8FAFC;">
-              <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin-bottom: 8px; text-transform: uppercase;">Bước 3 (Tùy chọn): Tích chọn Gói PT &amp; Dịch vụ đi kèm</div>
+            <div id="modularBundleSection" style="margin-top: 10px; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; background: #F8FAFC;">
+              <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #0F172A; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid #E2E8F0;">
+                <span style="color: #94A3B8; font-variant-numeric: tabular-nums;">03</span>
+                <span>PT &amp; Dịch vụ đi kèm</span>
+              </div>
               <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;" id="modularAddonChecklist">
                 ${bundleOptionalPackages.map((p) => `
-                  <label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; cursor: pointer; font-size: 12.5px;">
-                    <input type="checkbox" class="modular-addon-chk" value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-cat="${escapeHtml(p.category)}" onchange="recalculateModularSummary()" style="margin-top: 2px; width: 15px; height: 15px; accent-color: #0088FF; flex-shrink: 0;">
+                  <label style="display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; cursor: pointer; font-size: 12.5px;">
+                    <input type="checkbox" class="modular-addon-chk" value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-cat="${escapeHtml(p.category)}" onchange="recalculateModularSummary()" style="margin-top: 2px; width: 14px; height: 14px; accent-color: #0F172A; flex-shrink: 0;">
                     <span style="flex: 1; min-width: 0;">
-                      <span style="display: block; font-weight: 700; color: #0F172A;">${escapeHtml(p.name)}</span>
-                      <span style="display: block; font-size: 11.5px; color: #64748B;">${escapeHtml(p.categoryLabel)} &bull; <b style="color: #0088FF; font-variant-numeric: tabular-nums;">${formatCurrency(p.price)}</b></span>
+                      <span style="display: block; font-weight: 600; color: #0F172A;">${escapeHtml(p.name)}</span>
+                      <span style="display: block; font-size: 11.5px; color: #64748B;">${escapeHtml(p.categoryLabel)} &middot; <b style="color: #334155; font-weight: 600; font-variant-numeric: tabular-nums;">${formatCurrency(p.price)}</b></span>
                     </span>
                   </label>
                 `).join('')}
               </div>
 
-              <div id="modularPriceSummary" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #CBD5E1; font-size: 13px; color: #0F172A;"></div>
+              <div id="modularPriceSummary" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #E2E8F0; font-size: 12.5px; color: #0F172A;"></div>
             </div>
           </form>
         </div>
 
-        <div class="modal-footer" style="flex-shrink: 0; padding: 12px 22px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn-secondary" onclick="closeContractModal()">Đóng cửa sổ</button>
-          <button type="submit" form="contractForm" class="btn-primary" id="contractSubmitBtn">Kích hoạt &amp; Ghi nhận Sổ quỹ</button>
+        <div class="modal-footer" style="flex-shrink: 0; padding: 12px 22px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn-secondary" style="border-radius: 6px;" onclick="closeContractModal()">Đóng</button>
+          <button type="submit" form="contractForm" class="btn-primary" id="contractSubmitBtn" style="border-radius: 6px; box-shadow: none;">Kích hoạt hợp đồng</button>
         </div>
       </div>
     </div>
@@ -238,14 +248,15 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(num) || 0);
         }
 
+        // Đây là code để lấy ca trực hiện hành an toàn từ cookie/localStorage sau khi gỡ cụm chọn ca khỏi Header chung
+        // Cách code hoạt động: Đọc cookie gs_shift hoặc localStorage ACTIVE_SHIFT (mặc định morning), chuẩn hóa night -> evening mà không truy vấn DOM Header cũ
         function getActiveHeaderShift() {
-          const activeBtn = document.querySelector('#shiftSwitcherBar .shift-btn.is-active');
-          if (activeBtn) {
-            const s = activeBtn.getAttribute('data-shift');
-            return s === 'night' ? 'evening' : (s || 'morning');
-          }
           const m = document.cookie.match(/(?:^|;\\s*)gs_shift=([^;]+)/);
           if (m) return m[1] === 'night' ? 'evening' : m[1];
+          try {
+            const saved = localStorage.getItem('ACTIVE_SHIFT');
+            if (saved) return saved === 'night' ? 'evening' : saved;
+          } catch (_) {}
           return 'morning';
         }
 
@@ -332,45 +343,55 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
                 ? '<div style="font-size: 11.5px; color: #DC2626; font-weight: 700; margin-top: 1px;">Còn nợ: ' + esc(fmtVnd(c.remainingDebt)) + '</div>'
                 : '<div style="font-size: 11.5px; color: #475569; margin-top: 1px;">Đã thu: <b style="color: #15803D;">' + esc(fmtVnd(c.paidAmount)) + '</b></div>';
 
-              const primaryBtn = isActive
-                ? '<button type="button" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;' + (c.type === 'membership' ? 'upgrade' : 'addon') + '&quot;)" style="height: 30px; padding: 0 11px; background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 7px; font-size: 12px; font-weight: 700; color: #0088FF; cursor: pointer; white-space: nowrap;">Nâng hạng / DV</button>'
-                : '';
+              // Đây là code để kết xuất 3 nút icon tối giản (Nâng hạng & Dịch vụ, Chỉnh sửa, Xóa) luôn thẳng hàng dọc ở mọi dòng bảng Hợp đồng
+              // Cách code hoạt động: Giữ nguyên vị trí icon nâng hạng ở trạng thái disabled kèm tooltip tiếng Việt khi hợp đồng còn công nợ hoặc hết hiệu lực thay vì ẩn khỏi DOM
+              const hasPendingDebt = String(c.status || '').toUpperCase() === 'PENDING_PAYMENT' || Number(c.remainingDebt || 0) > 0;
+              const canUpgradeRow = isActive && !hasPendingDebt;
+              const upgradeDisabledTitle = hasPendingDebt
+                ? 'Vui lòng tất toán công nợ trước khi nâng hạng'
+                : 'Hợp đồng đã nâng hạng hoặc không còn hiệu lực';
+              const upgradeSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 2 7 12 12 22 7 12 2"></polygon><polyline points="2 17 12 22 22 17"></polyline><polyline points="2 12 12 17 22 12"></polyline></svg>';
+              const primaryBtn = canUpgradeRow
+                ? '<button type="button" class="icon-btn icon-btn--primary" title="Nâng hạng thẻ &amp; Dịch vụ đi kèm" aria-label="Nâng hạng thẻ &amp; Dịch vụ đi kèm" data-cid="' + esc(c.id) + '" onclick="openUpgradeModalById(this.getAttribute(&quot;data-cid&quot;), &quot;' + (c.type === 'membership' ? 'upgrade' : 'addon') + '&quot;)">' + upgradeSvg + '</button>'
+                : '<button type="button" class="icon-btn icon-btn--primary is-disabled" disabled aria-disabled="true" title="' + esc(upgradeDisabledTitle) + '" aria-label="' + esc(upgradeDisabledTitle) + '">' + upgradeSvg + '</button>';
 
-              const editBtn = CT_STATE.canEdit && !isUpgraded
-                ? '<button type="button" title="Sửa hợp đồng" data-cid="' + esc(c.id) + '" onclick="openEditContractById(this.getAttribute(&quot;data-cid&quot;))" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 7px; color: #334155; cursor: pointer;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>'
+              const editSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>';
+              const editBtn = CT_STATE.canEdit
+                ? (!isUpgraded
+                    ? '<button type="button" class="icon-btn" title="Chỉnh sửa hợp đồng" aria-label="Chỉnh sửa hợp đồng" data-cid="' + esc(c.id) + '" onclick="openEditContractById(this.getAttribute(&quot;data-cid&quot;))">' + editSvg + '</button>'
+                    : '<button type="button" class="icon-btn is-disabled" disabled aria-disabled="true" title="Hợp đồng đã nâng hạng không thể chỉnh sửa" aria-label="Hợp đồng đã nâng hạng không thể chỉnh sửa">' + editSvg + '</button>')
                 : '';
 
               const delBtn = CT_STATE.isAdmin
-                ? '<button type="button" title="Xóa hợp đồng" data-cid="' + esc(c.id) + '" onclick="deleteContractById(this.getAttribute(&quot;data-cid&quot;))" style="width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center; background: #FFFFFF; border: 1px solid #FECACA; border-radius: 7px; color: #DC2626; cursor: pointer;"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>'
+                ? '<button type="button" class="icon-btn icon-btn--danger" title="Xóa hợp đồng" aria-label="Xóa hợp đồng" data-cid="' + esc(c.id) + '" onclick="deleteContractById(this.getAttribute(&quot;data-cid&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>'
                 : '';
 
               return '<tr data-id="' + esc(c.id) + '">' +
-                '<td>' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13.5px;">' + esc(c.memberName) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 2px;">' + esc(customerMeta) + '</div>' +
+                '<td class="col-ct-customer">' +
+                  '<div class="ct-cell-ellipsis" style="font-weight: 700; color: #0F172A; font-size: 13px;" title="' + esc(c.memberName) + '">' + esc(c.memberName) + '</div>' +
+                  '<div class="ct-cell-ellipsis" style="font-size: 11px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 2px;" title="' + esc(customerMeta) + '">' + esc(customerMeta) + '</div>' +
                 '</td>' +
-                '<td>' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(c.packageName) + (c.tierLabel ? ' <span style="color: #0088FF; font-weight: 600; font-size: 11.5px;">(' + esc(c.tierLabel) + ')</span>' : '') + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; margin-top: 2px; max-width: 240px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="' + esc(branchShort + addonSummary) + '">' + esc(branchShort + addonSummary) + '</div>' +
+                '<td class="col-ct-pkg">' +
+                  '<div class="ct-cell-ellipsis" style="font-weight: 700; color: #0F172A; font-size: 12.5px;" title="' + esc(c.packageName + (c.tierLabel ? ' (' + c.tierLabel + ')' : '')) + '">' + esc(c.packageName) + (c.tierLabel ? ' <span style="color: #0088FF; font-weight: 600; font-size: 11px;">(' + esc(c.tierLabel) + ')</span>' : '') + '</div>' +
+                  '<div class="ct-cell-ellipsis" style="font-size: 11px; color: #64748B; margin-top: 2px;" title="' + esc(branchShort + addonSummary) + '">' + esc(branchShort + addonSummary) + '</div>' +
                 '</td>' +
-                '<td style="font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">' +
+                '<td class="col-ct-time" style="font-size: 12px; color: #334155; font-variant-numeric: tabular-nums; white-space: nowrap;">' +
                   '<div>' + esc(c.startDate) + ' - ' + esc(c.endDate) + '</div>' +
                   timeMeta +
                 '</td>' +
-                '<td style="font-variant-numeric: tabular-nums;">' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13px;">' + esc(fmtVnd(c.price)) + '</div>' +
+                '<td class="col-ct-money" style="font-variant-numeric: tabular-nums;">' +
+                  '<div style="font-weight: 700; color: #0F172A; font-size: 12.5px;">' + esc(fmtVnd(c.price)) + '</div>' +
                   debtLine +
                 '</td>' +
-                '<td>' +
-                  '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: ' + stInfo.color + '; white-space: nowrap;">' +
+                '<td class="col-ct-status">' +
+                  '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: ' + stInfo.color + '; white-space: nowrap;">' +
                     '<span style="width: 6px; height: 6px; border-radius: 50%; background: ' + stInfo.dot + '; display: inline-block;"></span>' +
                     esc(stInfo.label) +
                   '</span>' +
                 '</td>' +
-                '<td style="text-align: right; white-space: nowrap;">' +
-                  '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; flex-wrap: nowrap;">' +
+                '<td class="col-ct-actions" style="text-align: right; white-space: nowrap;">' +
+                  '<div class="action-bar">' +
                     primaryBtn + editBtn + delBtn +
-                    (!primaryBtn && !editBtn && !delBtn ? '<span style="color:#94A3B8; font-size:12px;">Chỉ xem</span>' : '') +
                   '</div>' +
                 '</td>' +
               '</tr>';
@@ -378,19 +399,14 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           }
 
           const pgEl = document.getElementById('contractCustomPagination');
-          if (pgEl) {
-            if (matched.length === 0) {
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> hợp đồng</div><div></div>';
-            } else if (matched.length <= perPage) {
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>1 - ' + matched.length + '</b> trên tổng số <b>' + matched.length + '</b> hợp đồng</div><div></div>';
-            } else {
-              let btns = '';
-              for (let p = 1; p <= totalPages; p++) {
-                const isAct = p === currentPage;
-                btns += '<button type="button" onclick="goContractPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;">' + p + '</button>';
-              }
-              pgEl.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên tổng số <b>' + matched.length + '</b> hợp đồng</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
-            }
+          if (pgEl && typeof window.renderStandardPaginationBar === 'function') {
+            window.renderStandardPaginationBar(pgEl, {
+              totalItems: matched.length,
+              currentPage: currentPage,
+              perPage: perPage,
+              itemLabel: 'hợp đồng',
+              onPageFnName: 'goContractPage'
+            });
           }
         }
 
@@ -430,13 +446,32 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
         }
         window.onContractMemberChange = onContractMemberChange;
 
+        // Đây là code để định dạng số tiền có dấu chấm ngăn nghìn (12.800.000) trong ô nhập form Hợp đồng và phân giải lại thành số nguyên khi gửi MySQL
+        // Cách code hoạt động: parseMoneyField lọc bỏ ký tự không phải số, formatContractMoneyInput tự động chèn dấu chấm nghìn bằng Intl.NumberFormat vi-VN khi người dùng gõ
+        function parseMoneyField(val) {
+          const digits = String(val == null ? '' : val).replace(/[^\d]/g, '');
+          return digits === '' ? 0 : Number(digits);
+        }
+
+        function formatMoneyInputVal(num) {
+          const n = Math.max(0, Math.round(Number(num) || 0));
+          return new Intl.NumberFormat('vi-VN').format(n);
+        }
+
+        function formatContractMoneyInput(el) {
+          if (!el) return;
+          const rawDigits = String(el.value || '').replace(/[^\d]/g, '');
+          el.value = rawDigits === '' ? '' : formatMoneyInputVal(Number(rawDigits));
+        }
+        window.formatContractMoneyInput = formatContractMoneyInput;
+
         function recalculateModularSummary() {
           const sumEl = document.getElementById('modularPriceSummary');
           if (!sumEl) return;
           const pkgSel = document.getElementById('contractPackageSelect');
           const opt = pkgSel && pkgSel.options[pkgSel.selectedIndex];
           const mainName = opt ? opt.getAttribute('data-name') : 'Gói chính';
-          const mainPaid = Number(document.getElementById('contractPaid')?.value || 0);
+          const mainPaid = parseMoneyField(document.getElementById('contractPaid')?.value);
           const chks = Array.from(document.querySelectorAll('.modular-addon-chk:checked'));
           let addonSum = 0;
           const addonLines = chks.map((c) => {
@@ -448,7 +483,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           sumEl.innerHTML = '' +
             '<div style="display: flex; justify-content: space-between; color: #334155;"><span>Thu gói chính (' + esc(mainName) + '):</span><span style="font-variant-numeric: tabular-nums; font-weight: 600;">' + esc(fmtVnd(mainPaid)) + '</span></div>' +
             addonLines +
-            '<div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 14.5px; font-weight: 800; color: #0088FF;">' +
+            '<div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 13.5px; font-weight: 700; color: #0F172A;">' +
               '<span>Tổng thực thu hôm nay (Đồng bộ Sổ quỹ):</span>' +
               '<span style="font-variant-numeric: tabular-nums;">' + esc(fmtVnd(grandPayNow)) + '</span>' +
             '</div>';
@@ -459,11 +494,11 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const sel = document.getElementById('contractPackageSelect');
           const opt = sel && sel.options[sel.selectedIndex];
           if (!opt) return;
-          const price = opt.getAttribute('data-price') || '0';
+          const price = Number(opt.getAttribute('data-price') || 0);
           const type = opt.getAttribute('data-type') || 'membership';
           const days = Number(opt.getAttribute('data-days')) || 30;
-          document.getElementById('contractPrice').value = price;
-          document.getElementById('contractPaid').value = price;
+          document.getElementById('contractPrice').value = formatMoneyInputVal(price);
+          document.getElementById('contractPaid').value = formatMoneyInputVal(price);
           document.getElementById('contractType').value = type;
           const startDate = document.getElementById('contractStartDate').value || getTodayDateStr();
           document.getElementById('contractEndDate').value = calculateEndDateStr(startDate, days);
@@ -486,8 +521,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
         function onContractFinanceChange() {
           hideContractError();
-          const price = Number(document.getElementById('contractPrice').value) || 0;
-          const paid = Number(document.getElementById('contractPaid').value) || 0;
+          const price = parseMoneyField(document.getElementById('contractPrice').value);
+          const paid = parseMoneyField(document.getElementById('contractPaid').value);
           const statusSel = document.getElementById('contractStatus');
           const debtHint = document.getElementById('contractDebtHint');
           const debtText = document.getElementById('contractDebtText');
@@ -527,8 +562,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
         window.onContractFinanceChange = onContractFinanceChange;
 
         function onContractStatusChange() {
-          const price = Number(document.getElementById('contractPrice').value) || 0;
-          const paid = Number(document.getElementById('contractPaid').value) || 0;
+          const price = parseMoneyField(document.getElementById('contractPrice').value);
+          const paid = parseMoneyField(document.getElementById('contractPaid').value);
           const statusSel = document.getElementById('contractStatus');
           if (statusSel.value === 'ACTIVE' && paid < price) {
             statusSel.value = 'PENDING_PAYMENT';
@@ -567,6 +602,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
         function openAddContractModal() {
           hideContractError();
+          const noteEl = document.getElementById('contractPkgFallbackNote');
+          if (noteEl) { noteEl.style.display = 'none'; noteEl.innerText = ''; }
           document.getElementById('contractModalTitle').innerText = 'Tạo hợp đồng mới';
           document.getElementById('contractIdField').value = '';
           document.getElementById('contractCode').value = 'WTKM-' + String(Date.now()).slice(-8);
@@ -576,7 +613,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           document.getElementById('contractStartDate').value = getTodayDateStr();
           onContractPackageChange();
           applyRolePermissionsToContractForm();
-          document.getElementById('contractSubmitBtn').innerText = 'Kích hoạt & Ghi nhận Sổ quỹ';
+          document.getElementById('contractSubmitBtn').innerText = 'Kích hoạt hợp đồng';
           openModal('contractModal');
         }
         window.openAddContractModal = openAddContractModal;
@@ -585,6 +622,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const c = CT_STATE.contracts.find((item) => item.id === id);
           if (!c) return;
           hideContractError();
+          const noteEl = document.getElementById('contractPkgFallbackNote');
+          if (noteEl) { noteEl.style.display = 'none'; noteEl.innerText = ''; }
           document.getElementById('contractModalTitle').innerText = 'Cập nhật / Gia hạn hợp đồng ' + c.code;
           document.getElementById('contractIdField').value = c.id;
           document.getElementById('contractCode').value = c.code;
@@ -592,11 +631,21 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           document.getElementById('contractMemberName').value = c.memberName;
           const pkgSel = document.getElementById('contractPackageSelect');
           if (pkgSel && c.packageId) {
+            if (!Array.from(pkgSel.options).some((o) => o.value === c.packageId)) {
+              const legacyOpt = document.createElement('option');
+              legacyOpt.value = c.packageId;
+              legacyOpt.text = (c.packageName || 'Gói cũ') + ' — ' + fmtVnd(c.price);
+              legacyOpt.setAttribute('data-name', c.packageName || 'Gói cũ');
+              legacyOpt.setAttribute('data-price', String(Number(c.price || 0)));
+              legacyOpt.setAttribute('data-type', c.type || 'membership');
+              legacyOpt.setAttribute('data-days', String(Number(c.totalDays || 30)));
+              pkgSel.appendChild(legacyOpt);
+            }
             pkgSel.value = c.packageId;
           }
           document.getElementById('contractType').value = c.type;
-          document.getElementById('contractPrice').value = c.price;
-          document.getElementById('contractPaid').value = c.paidAmount;
+          document.getElementById('contractPrice').value = formatMoneyInputVal(c.price);
+          document.getElementById('contractPaid').value = formatMoneyInputVal(c.paidAmount);
           document.getElementById('contractStartDate').value = c.startDate;
           document.getElementById('contractEndDate').value = c.endDate;
           document.getElementById('contractStatus').value = String(c.status || 'ACTIVE').toUpperCase();
@@ -627,8 +676,9 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const packageId = pkgSel ? pkgSel.value : '';
           const packageName = (pkgOpt && pkgOpt.getAttribute('data-name')) || '';
           const type = document.getElementById('contractType').value;
-          const price = document.getElementById('contractPrice').value;
-          const paidAmount = document.getElementById('contractPaid').value;
+          const rawPriceStr = document.getElementById('contractPrice').value.trim();
+          const numPrice = parseMoneyField(rawPriceStr);
+          const numPaid = parseMoneyField(document.getElementById('contractPaid').value);
           const startDate = document.getElementById('contractStartDate').value.trim();
           const endDate = document.getElementById('contractEndDate').value.trim();
           const status = document.getElementById('contractStatus').value;
@@ -636,12 +686,10 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const paymentMethod = document.getElementById('contractPaymentMethod').value;
           const addonPackageIds = id ? [] : Array.from(document.querySelectorAll('.modular-addon-chk:checked')).map((c) => c.value);
 
-          if (!code || !memberId || !packageName || price === '') {
+          if (!code || !memberId || !packageName || rawPriceStr === '') {
             showContractError('Vui lòng nhập đầy đủ các trường thông tin bắt buộc (*)');
             return;
           }
-          const numPrice = Number(price);
-          const numPaid = Number(paidAmount) || 0;
           if (isNaN(numPrice) || numPrice < 0 || isNaN(numPaid) || numPaid < 0) {
             showContractError('Số tiền không hợp lệ, vui lòng kiểm tra lại');
             return;
@@ -1069,6 +1117,43 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
         }
         window.useOneCreditInModal = useOneCreditInModal;
 
+        // Đây là code để nhận tham số từ modal Quyền lợi thẻ thành viên (/project/contracts?action=create&tier=...&months=...) và mở sẵn form tạo hợp đồng đúng gói
+        // Cách code hoạt động: Đọc query action/tier/months, mở modal tạo hợp đồng, chọn gói MEMBERSHIP cùng hạng thẻ có kỳ hạn gần nhất và báo toast tiếng Việt nếu không có gói khớp đúng kỳ hạn, sau đó xóa query khỏi thanh địa chỉ
+        try {
+          const qs = new URLSearchParams(window.location.search);
+          if (qs.get('action') === 'create') {
+            const slugMap = { standard: 1, lady: 2, vip: 3, private: 4 };
+            const wantTier = slugMap[qs.get('tier')] || 0;
+            const wantMonths = Number(qs.get('months')) || 0;
+            openAddContractModal();
+            const selPkg = document.getElementById('contractPackageSelect');
+            if (selPkg && wantTier) {
+              const targetDays = wantMonths === 12 ? 365 : wantMonths * 30;
+              const tierOpts = Array.from(selPkg.options).filter((o) => o.getAttribute('data-category') === 'MEMBERSHIP' && Number(o.getAttribute('data-tier')) === wantTier);
+              if (tierOpts.length === 0) {
+                showToast('Không tìm thấy gói thuộc hạng thẻ này trong hệ thống. Vui lòng chọn gói gần nhất.', 'error');
+              } else {
+                tierOpts.sort((x, y) => Math.abs(Number(x.getAttribute('data-days')) - targetDays) - Math.abs(Number(y.getAttribute('data-days')) - targetDays));
+                const best = tierOpts[0];
+                selPkg.value = best.value;
+                onContractPackageChange();
+                if (wantMonths && Math.abs(Number(best.getAttribute('data-days')) - targetDays) > 10) {
+                  const noteEl = document.getElementById('contractPkgFallbackNote');
+                  const fallbackMsg = 'Kỳ hạn ' + wantMonths + ' tháng chưa mở bán sẵn, đã chọn gói gần nhất cùng hạng thẻ: ' + best.getAttribute('data-name') + '.';
+                  if (noteEl) {
+                    noteEl.innerText = fallbackMsg;
+                    noteEl.style.display = 'block';
+                  }
+                  showToast(fallbackMsg, 'error');
+                }
+              }
+            }
+            window.history.replaceState(null, '', '/project/contracts');
+          }
+        } catch (qsErr) {
+          console.warn('Không thể áp dụng tham số tạo hợp đồng:', qsErr);
+        }
+
         renderContractRows();
       })();
     </script>
@@ -1088,10 +1173,35 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
     if (u && u.id) memberPhones[u.id] = u.phoneNumber || '';
   });
 
+  // Đây là code để cấu hình CSS chống tràn ngang bảng #contractTable khi mở rộng Sidebar (260px) và cắt chữ gọn bằng ellipsis
+  // Cách code hoạt động: Dùng table-layout: fixed với 4 cột định sẵn độ rộng và 2 cột Khách hàng / Gói đăng ký co giãn theo calc()
   const content = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
-      #contractTable td { padding: 13px 16px; vertical-align: middle; }
+      .ct-table-container { width: 100%; overflow-x: auto; }
+      #contractTable { width: 100%; table-layout: fixed; }
+      #contractTable th,
+      #contractTable td { padding: 11px 8px; vertical-align: middle; }
+      #contractTable th:first-child,
+      #contractTable td:first-child { padding-left: 16px; }
+      #contractTable th:last-child,
+      #contractTable td:last-child { padding-right: 16px; }
+      #contractTable .col-ct-customer { width: calc((100% - 552px) * 0.48); }
+      #contractTable .col-ct-pkg { width: calc((100% - 552px) * 0.52); }
+      #contractTable .col-ct-time { width: 164px; }
+      #contractTable .col-ct-money { width: 148px; }
+      #contractTable .col-ct-status { width: 116px; }
+      #contractTable .col-ct-actions { width: 124px; text-align: right; }
+      .ct-cell-ellipsis {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-width: 1150px) {
+        #contractTable { min-width: 920px; }
+      }
     </style>
 
     <div class="data-panel" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;">
@@ -1128,31 +1238,31 @@ function renderContractPage(contracts = [], users = [], packages = [], branches 
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container ct-table-container">
         <table class="data-table" id="contractTable" data-custom-pagination="true">
           <thead>
             <tr>
-              <th>Khách hàng</th>
-              <th>Gói đăng ký</th>
-              <th>Thời hạn hiệu lực</th>
-              <th>Tổng tiền &amp; Công nợ</th>
-              <th>Trạng thái</th>
-              <th style="text-align: right; white-space: nowrap;">Thao tác</th>
+              <th class="col-ct-customer">Khách hàng</th>
+              <th class="col-ct-pkg">Gói đăng ký</th>
+              <th class="col-ct-time">Thời hạn hiệu lực</th>
+              <th class="col-ct-money">Tổng tiền &amp; Công nợ</th>
+              <th class="col-ct-status">Trạng thái</th>
+              <th class="col-ct-actions" style="text-align: right; white-space: nowrap;">Thao tác</th>
             </tr>
           </thead>
           <tbody id="contractTbody"></tbody>
         </table>
       </div>
 
-      <div id="contractCustomPagination" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #FFFFFF;"></div>
+      <div id="contractCustomPagination" class="pagination-bar"></div>
     </div>
   `;
 
+  // Đây là code để kết xuất trang Hợp đồng & Công nợ (/project/contracts) với tiêu đề rút gọn
+  // Cách code hoạt động: Truyền title 'Hợp đồng & Công nợ' vào renderLayout, lược bỏ subtitle
   return renderLayout({
-    title: 'Quản lý Hợp đồng & Công nợ',
+    title: 'Hợp đồng & Công nợ',
     activeNav: 'contracts',
-    breadcrumb: 'Hợp đồng & Nâng hạng',
-    subtitle: 'Đăng ký hợp đồng kèm dịch vụ đi kèm, nâng cấp hạng thẻ minh bạch và đồng bộ sổ quỹ theo ca',
     content,
     modals: renderContractModals(users, packages, branches),
     scripts: buildContractClientScripts({ contracts, packages, memberAddons, memberPhones, isStaff, canEditContract, isAdmin }),

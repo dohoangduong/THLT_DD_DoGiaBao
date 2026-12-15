@@ -295,13 +295,22 @@ function renderDashboardPage(data) {
     classOccupancy: classOccupancyData
   };
 
+  // Đây là code để chuẩn hóa ca trực hiện tại và ánh xạ khung giờ tương ứng cho cụm chọn ca bên trong thẻ Theo Ca trực trên Dashboard
+  // Cách code hoạt động: Chuẩn hóa night -> evening, xác định nút ca đang kích hoạt và chuỗi khung giờ hiển thị chuẩn tabular-nums khớp dữ liệu MySQL
+  const normalizedDashShift = (activeShift === 'night' || activeShift === 'evening')
+    ? 'evening'
+    : (activeShift === 'afternoon' ? 'afternoon' : 'morning');
+  const dashShiftHoursLabel = normalizedDashShift === 'afternoon'
+    ? 'Khung giờ: 14:00 – 22:00'
+    : (normalizedDashShift === 'evening' ? 'Khung giờ: 22:00 – 06:00' : 'Khung giờ: 06:00 – 14:00');
+
   const executiveContent = `
     <div id="dashboardShiftStatusBanner" style="display: none;">
       <span id="dashboardShiftBannerText">Đang xem dữ liệu vận hành: Ca Sáng (06:00 – 14:00)</span>
       <span class="kpi-icon-box" style="background: #EBF5FF; color: #0088FF;"></span>
     </div>
 
-    <div class="kpi-grid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px;">
+    <div class="kpi-grid" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-bottom: 20px;">
       <div class="kpi-card" style="border-radius: 14px; border: 1px solid #E2E8F0; background: #FFFFFF; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.02);">
         <p style="font-size: 12.5px; font-weight: 500; color: #64748B; margin: 0 0 6px;">Doanh thu thực thu</p>
         <h3 class="value" id="kpiRevenueValue" style="font-size: 26px; font-weight: 700; color: #0F172A; letter-spacing: -0.02em; line-height: 1.2; font-family: var(--font-sans); font-variant-numeric: tabular-nums; margin: 0;">
@@ -335,11 +344,11 @@ function renderDashboardPage(data) {
       </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1.75fr 1fr; gap: 18px; margin-bottom: 20px;">
+    <div class="dashboard-charts-row" style="display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 18px; margin-bottom: 20px;">
       <div class="dashboard-chart-card">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span>Doanh thu & Chỉ tiêu 6 Tháng (3D)</span>
+            <span id="revenueChartTitleText">Doanh thu & Chỉ tiêu 6 Tháng</span>
           </div>
           <div style="display: flex; align-items: center; gap: 6px;">
             <button type="button" class="chart-filter-btn is-active" id="btnFilter6Months" onclick="switchRevenueChartMode('months')">
@@ -350,6 +359,17 @@ function renderDashboardPage(data) {
             </button>
           </div>
         </div>
+        <div class="dashboard-shift-bar-wrap" id="dashboardShiftBarWrap" aria-hidden="true">
+          <div class="dashboard-shift-bar" id="dashboardShiftBar" role="group" aria-label="Chọn ca trực">
+            <div class="dashboard-shift-group">
+              <button type="button" class="dashboard-shift-btn ${normalizedDashShift === 'morning' ? 'is-active' : ''}" data-shift="morning" aria-pressed="${normalizedDashShift === 'morning' ? 'true' : 'false'}" onclick="setWorkingShift('morning', this)">Ca Sáng</button>
+              <button type="button" class="dashboard-shift-btn ${normalizedDashShift === 'afternoon' ? 'is-active' : ''}" data-shift="afternoon" aria-pressed="${normalizedDashShift === 'afternoon' ? 'true' : 'false'}" onclick="setWorkingShift('afternoon', this)">Ca Chiều</button>
+              <button type="button" class="dashboard-shift-btn ${normalizedDashShift === 'evening' ? 'is-active' : ''}" data-shift="evening" aria-pressed="${normalizedDashShift === 'evening' ? 'true' : 'false'}" onclick="setWorkingShift('evening', this)">Ca Tối</button>
+            </div>
+            <span class="dashboard-shift-hours" id="dashboardShiftHours">${dashShiftHoursLabel}</span>
+          </div>
+        </div>
+        <div id="dashboardShiftErrorBanner" class="dashboard-shift-error" role="alert"></div>
         <div id="revenueChartContainer" style="position: relative; height: 250px; width: 100%;">
           <canvas id="revenueChartCanvas"></canvas>
         </div>
@@ -358,22 +378,21 @@ function renderDashboardPage(data) {
       <div class="dashboard-chart-card">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span>Cơ cấu Doanh thu theo Gói tập (3D)</span>
+            <span>Cơ cấu Doanh thu theo Gói tập</span>
           </div>
         </div>
-        <div style="position: relative; height: 210px; width: 100%;" id="packageChartContainer">
+        <div style="position: relative; height: 260px; width: 100%;" id="packageChartContainer">
           <canvas id="packageChartCanvas"></canvas>
           <div id="packageChartCenterText" style="position: absolute; text-align: center; pointer-events: none; z-index: 1;"></div>
         </div>
-        <div id="packageChartLegend" style="margin-top: 12px; border-top: 1px solid #F1F5F9; padding-top: 10px;"></div>
       </div>
     </div>
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px;">
+    <div class="dashboard-bottom-row" style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;">
       <div class="dashboard-chart-card" style="margin-bottom: 0;">
         <div class="dashboard-chart-header">
           <div class="dashboard-chart-title">
-            <span>Công suất Lớp học hôm nay (3D)</span>
+            <span>Công suất Lớp học hôm nay</span>
           </div>
           <a href="/project/classes" style="color: #0088FF; font-size: 12px; text-decoration: none; font-weight: 600;">Xem lịch lớp &rarr;</a>
         </div>
@@ -444,12 +463,16 @@ ${JSON.stringify(chartPayload)}
     </script>
   `;
 
+  // Đây là code để khởi tạo trạng thái biểu đồ mặc định (6 Tháng) và đồng bộ ca trực an toàn trên trang Dashboard
+  // Cách code hoạt động: Đọc ca đang chọn từ nút #dashboardShiftBar hoặc giá trị SSR activeShift, đặt chế độ biểu đồ mặc định là months (ẩn cụm chọn ca) và gọi initDashboardCharts/updateDashboardShiftData
   const scripts = `
     <script>
       (function() {
         function triggerDashboardInit() {
-          const activeBtn = document.querySelector('#shiftSwitcherBar .shift-btn.is-active');
-          const currentShift = activeBtn ? activeBtn.getAttribute('data-shift') : ('${activeShift || 'morning'}');
+          window.currentRevenueChartMode = 'months';
+          const activeBtn = document.querySelector('#dashboardShiftBar .dashboard-shift-btn.is-active');
+          const rawShift = activeBtn ? activeBtn.getAttribute('data-shift') : ('${normalizedDashShift}');
+          const currentShift = (rawShift === 'night' || rawShift === 'evening') ? 'evening' : (rawShift === 'afternoon' ? 'afternoon' : 'morning');
           try { localStorage.setItem('ACTIVE_SHIFT', currentShift); } catch (e) {}
           if (typeof window.initDashboardCharts === 'function') {
             window.initDashboardCharts(currentShift);
@@ -467,8 +490,10 @@ ${JSON.stringify(chartPayload)}
     </script>
   `;
 
+  // Đây là code để kết xuất trang Tổng quan (/project) với tiêu đề rút gọn đồng bộ Sidebar
+  // Cách code hoạt động: Truyền title 'Tổng quan' vào renderLayout, không dùng breadcrumb hay mô tả phụ
   return renderLayout({
-    title: 'Bảng điều khiển Tổng quan',
+    title: 'Tổng quan',
     activeNav: 'dashboard',
     breadcrumb: 'Bảng điều khiển',
     content: executiveContent,

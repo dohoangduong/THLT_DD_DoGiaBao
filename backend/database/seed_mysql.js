@@ -10,6 +10,7 @@ const {
   hashPasswordDeterministic
 } = require('../config/mysql');
 const { SAMPLE_SEED_DATA } = require('./sampleSeedData');
+const { ensureAuditLogsSchemaAndSeed } = require('../utils/auditLog');
 
 const DEFAULT_INIT_SQL_PATH = path.join(__dirname, 'init_mysql.sql');
 
@@ -1390,6 +1391,7 @@ async function ensureMysqlReadyAndSeeded(options = {}) {
     });
     await ensureMembersAppAccountColumns(conn);
     await ensureExtendedGymSchemaAndSeed(conn);
+    await ensureAuditLogsSchemaAndSeed(conn);
     const [[brRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM branches');
     const [[stRow]] = await conn.query('SELECT COUNT(*) AS cnt FROM staff_accounts');
     const branchCount = Number(brRow?.cnt || 0);

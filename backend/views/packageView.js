@@ -67,19 +67,171 @@ function renderPackageKpiCards(packages = []) {
 // Cách code hoạt động: Sử dụng Flexbox cột (max-height: 90vh) để thanh tiêu đề và nút Đóng/Lưu cố định, phần nội dung tự chuyển trường theo phân loại MEMBERSHIP / PT / ADDON / COMBO
 function renderPackageModals(canManagePackages) {
   return `
-    <!-- Modal So sánh 4 hạng thẻ -->
+    <!-- Modal Quyền lợi thẻ thành viên -->
+    <style>
+      /* Đây là code để định nghĩa bìa xanh thương hiệu Gays Station (#0088FF / #0070D6, cam gốc #FD6E2C, Logo_White.png và SVG mũi tên gốc) bao quanh khối bảng trắng thống nhất
+         Cách code hoạt động: Căn giữa tuyệt đối đầu 4 cột thẳng trục với 9 dòng dữ liệu, làm rõ dấu gạch ngang #94A3B8, đồng bộ màu Miễn phí theo từng hạng thẻ, gắn thẻ ĐỀ XUẤT liền mép trên và cân tỷ lệ Toàn màn hình bằng clamp() chống tràn chiều cao */
+      #pkgCompareModal .cmp-card-modal { position: relative; width: min(95vw, 1180px); max-width: 1180px; max-height: 96vh; display: flex; flex-direction: column; overflow: hidden; background: linear-gradient(135deg, #0070D6 0%, #0088FF 52%, #0D9CEB 100%); border: 1px solid rgba(255, 255, 255, 0.28); border-radius: 14px; box-shadow: 0 22px 52px rgba(0, 48, 108, 0.28); transition: border-radius 180ms ease; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen,
+      #pkgCompareModal .cmp-card-modal:fullscreen { position: fixed; inset: 0; width: 100vw !important; height: 100vh !important; max-width: none !important; max-height: 100vh !important; border-radius: 0 !important; border: none !important; z-index: 9999; background: linear-gradient(135deg, #0070D6 0%, #0088FF 52%, #0D9CEB 100%); }
+      .cmp-backdrop { position: absolute; inset: 0; pointer-events: none; user-select: none; z-index: 0; overflow: hidden; }
+      .cmp-bg-motif-tr { position: absolute; top: -18px; right: -10px; width: 380px; height: 380px; opacity: 0.17; }
+      .cmp-bg-motif-bl { position: absolute; bottom: -26px; left: -18px; width: 280px; height: 280px; opacity: 0.14; transform: rotate(180deg); }
+      .cmp-bg-motif-tr svg, .cmp-bg-motif-bl svg { width: 100%; height: 100%; display: block; }
+      #pkgCompareModal .cmp-modal-head { position: relative; z-index: 1; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 24px 10px; background: transparent; }
+      .cmp-head-brand { display: inline-flex; align-items: center; gap: 12px; min-width: 0; }
+      .cmp-logo-crop { width: 84px; height: 34px; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+      .cmp-brand-logo { width: 98px; height: 98px; object-fit: contain; display: block; user-select: none; }
+      .cmp-logo-fallback { display: none; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; letter-spacing: 0.06em; color: #FFFFFF; white-space: nowrap; }
+      .cmp-brand-sep { width: 1px; height: 20px; background: rgba(255, 255, 255, 0.28); flex-shrink: 0; }
+      #pkgCompareModal .cmp-modal-head h3 { margin: 0; font-size: 16px; font-weight: 700; color: #FFFFFF; letter-spacing: -0.01em; }
+      #pkgCompareModal .cmp-close { width: 32px; height: 32px; border: none; border-radius: 8px; background: rgba(255, 255, 255, 0.12); color: #FFFFFF; font-size: 20px; line-height: 1; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: background-color 140ms ease; flex-shrink: 0; }
+      #pkgCompareModal .cmp-close:hover { background: rgba(255, 255, 255, 0.24); }
+      #pkgCompareBody { position: relative; z-index: 1; flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; padding: 0 24px 12px; background: transparent; user-select: none; touch-action: pan-y; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.35) transparent; }
+      #pkgCompareBody::-webkit-scrollbar { width: 4px; }
+      #pkgCompareBody::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.35); border-radius: 999px; }
+      .cmp-sheet { background: #FFFFFF; border-radius: 12px; box-shadow: 0 18px 40px rgba(0, 40, 100, 0.18); overflow: hidden; }
+      .cmp-grid { display: grid; grid-template-columns: 19% repeat(4, 20.25%); font-variant-numeric: tabular-nums; transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+      .cmp-grid.is-slide-left { opacity: 0.25; transform: translateX(-12px); }
+      .cmp-grid.is-slide-right { opacity: 0.25; transform: translateX(12px); }
+      .cmp-label-col { background: #F8FAFC; border-right: 1px solid #EDF2F7; border-top: 3px solid #E2E8F0; display: flex; flex-direction: column; }
+      .cmp-col { position: relative; display: flex; flex-direction: column; background: var(--cc-body-bg); border-right: 1px solid var(--cc-col-sep); border-top: 3px solid var(--cc-top); }
+      .cmp-col:last-child { border-right: none; }
+      .cmp-col-inner { display: flex; flex-direction: column; flex: 1; }
+      .cmp-head-cell { position: relative; height: 104px; padding: 22px 14px 12px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: space-between; text-align: center; background: var(--cc-head-bg); border-bottom: 1px solid var(--cc-head-line); }
+      .cmp-label-head { height: 104px; padding: 12px 14px; box-sizing: border-box; display: flex; align-items: flex-end; font-size: 11.5px; font-weight: 700; color: #475569; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #EDF2F7; }
+      .cmp-eyebrow-row { display: none; }
+      .cmp-vip-tag { position: absolute; top: 0; left: 50%; transform: translateX(-50%); padding: 2px 10px 3px; border-radius: 0 0 6px 6px; background: #FD6E2C; color: #FFFFFF; font-size: 9.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.25; box-shadow: none; white-space: nowrap; }
+      .cmp-card-name { font-size: 14.5px; font-weight: 700; color: var(--cc-name); letter-spacing: -0.01em; white-space: nowrap; line-height: 1.2; text-align: center; }
+      .cmp-card-price { display: flex; align-items: baseline; justify-content: center; gap: 4px; white-space: nowrap; }
+      .cmp-card-price .cmp-amount { font-size: 20px; font-weight: 800; color: var(--cc-price); line-height: 1.1; letter-spacing: -0.02em; }
+      .cmp-card-price .cmp-per { font-size: 11px; font-weight: 500; color: var(--cc-head-muted); }
+      .cmp-card-price.is-empty .cmp-amount { font-size: 13px; font-weight: 600; }
+      .cmp-card-line { font-size: 11px; line-height: 1.3; color: var(--cc-head-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 3px; text-align: center; }
+      .cmp-row-cell { height: 42px; padding: 0 12px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 12.5px; font-weight: 500; line-height: 1.3; color: #1E293B; border-bottom: 1px solid var(--cc-line); }
+      .cmp-row-cell:last-child { border-bottom: none; }
+      .cmp-label-row { height: 42px; padding: 0 14px; box-sizing: border-box; display: flex; align-items: center; font-size: 12.5px; font-weight: 500; color: #475569; border-bottom: 1px solid #EDF2F7; line-height: 1.3; }
+      .cmp-label-row:last-child { border-bottom: none; }
+      .cmp-val-text { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+      .cmp-row-cell b { font-weight: 700; color: #0F172A; }
+      .cmp-dash { color: #94A3B8; font-weight: 500; }
+      .cmp-free { font-size: 12px; font-weight: 700; color: var(--cc-free); }
+      .cmp-c1 { --cc-body-bg: #FFFFFF; --cc-head-bg: #FFFFFF; --cc-head-line: #EDF2F7; --cc-col-sep: #EDF2F7; --cc-top: #CBD5E1; --cc-name: #0F172A; --cc-price: #0F172A; --cc-head-muted: #64748B; --cc-free: #0077E6; --cc-line: #EDF2F7; }
+      .cmp-c2 { --cc-body-bg: #FFFDFE; --cc-head-bg: #FFFDFE; --cc-head-line: #F3E8EE; --cc-col-sep: #EDF2F7; --cc-top: #D9779C; --cc-name: #0F172A; --cc-price: #9D174D; --cc-head-muted: #64748B; --cc-free: #9D174D; --cc-line: #EDF2F7; }
+      .cmp-c3 { --cc-body-bg: #F4F9FF; --cc-head-bg: #EBF5FF; --cc-head-line: #DCEBFA; --cc-col-sep: #DCEBFA; --cc-top: #FD6E2C; --cc-name: #0F172A; --cc-price: #0088FF; --cc-head-muted: #475569; --cc-free: #0077E6; --cc-line: #E2EEF9; }
+      .cmp-c4 { --cc-body-bg: #F8FAFC; --cc-head-bg: linear-gradient(180deg, #0F172A 0%, #1E293B 100%); --cc-head-line: #1E293B; --cc-col-sep: #EDF2F7; --cc-top: #C8A96A; --cc-name: #FFFFFF; --cc-price: #DFC083; --cc-head-muted: #94A3B8; --cc-free: #9A762F; --cc-line: #E2E8F0; }
+      .cmp-footer { position: relative; z-index: 1; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 24px 12px; border-top: 1px solid rgba(255, 255, 255, 0.2); background: rgba(0, 98, 196, 0.96); }
+      @supports (backdrop-filter: blur(8px)) {
+        .cmp-footer { background: rgba(0, 72, 148, 0.26); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+      }
+      .cmp-foot-left { display: inline-flex; align-items: center; gap: 10px; min-width: 170px; }
+      .cmp-progress-label { font-size: 12px; font-weight: 600; color: #FFFFFF; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .cmp-progress-track { width: 64px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, 0.28); overflow: hidden; flex-shrink: 0; }
+      .cmp-progress-fill { height: 100%; border-radius: 999px; background: #FD6E2C; width: 100%; transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1); }
+      .cmp-pager { display: inline-flex; align-items: center; gap: 6px; }
+      .cmp-pager-arrow { width: 30px; height: 30px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.28); background: rgba(255, 255, 255, 0.12); color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 140ms ease; }
+      .cmp-pager-arrow:hover:not(:disabled) { background: rgba(255, 255, 255, 0.24); }
+      .cmp-pager-arrow:disabled { opacity: 0.38; cursor: not-allowed; }
+      .cmp-pager-track { display: inline-flex; align-items: center; gap: 3px; padding: 3px; background: rgba(0, 52, 112, 0.26); border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 999px; }
+      .cmp-pager-tab { height: 28px; padding: 0 12px; border: none; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.9); font-family: inherit; font-size: 12px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; cursor: pointer; white-space: nowrap; box-shadow: none; transition: background-color 150ms ease, color 150ms ease; }
+      .cmp-pager-tab:hover:not(.is-active) { color: #FFFFFF; background: rgba(255, 255, 255, 0.12); }
+      .cmp-pager-tab.is-active { background: #FFFFFF; color: #0070D6; font-weight: 700; box-shadow: none; }
+      .cmp-pager-sub { font-size: 10.5px; font-weight: 600; color: rgba(255, 255, 255, 0.85); font-variant-numeric: tabular-nums; }
+      .cmp-pager-tab.is-active .cmp-pager-sub { color: #FD6E2C; }
+      .cmp-fs-btn { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.32); background: rgba(255, 255, 255, 0.12); color: #FFFFFF; font-family: inherit; font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; transition: background-color 140ms ease, border-color 140ms ease; }
+      .cmp-fs-btn:hover { background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.5); }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-modal-head,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-modal-head { padding: 14px 36px 10px; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-modal-head h3,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-modal-head h3 { font-size: 19px; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-logo-crop,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-logo-crop { width: 96px; height: 38px; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-brand-logo,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-brand-logo { width: 112px; height: 112px; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen #pkgCompareBody,
+      #pkgCompareModal .cmp-card-modal:fullscreen #pkgCompareBody { padding: 4px 36px 12px; display: flex; flex-direction: column; justify-content: center; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-head-cell,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-head-cell { height: clamp(106px, 14vh, 132px); padding: 24px 18px 14px; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-label-head,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-label-head { height: clamp(106px, 14vh, 132px); padding: 14px 18px; }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-card-name,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-card-name { font-size: clamp(15px, 1.3vw, 17px); }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-card-price .cmp-amount,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-card-price .cmp-amount { font-size: clamp(23px, 1.8vw, 26px); }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-row-cell,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-row-cell,
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-label-row,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-label-row { height: clamp(46px, 6.2vh, 58px); font-size: clamp(13px, 1.05vw, 14.5px); }
+      #pkgCompareModal .cmp-card-modal.is-fullscreen .cmp-footer,
+      #pkgCompareModal .cmp-card-modal:fullscreen .cmp-footer { padding: 12px 36px 14px; }
+      @media (max-height: 740px) {
+        #pkgCompareModal .cmp-head-cell,
+        #pkgCompareModal .cmp-label-head { height: 92px; padding-top: 18px; }
+        #pkgCompareModal .cmp-row-cell,
+        #pkgCompareModal .cmp-label-row { height: 37px; }
+      }
+    </style>
     <div id="pkgCompareModal" class="modal-overlay" onclick="if(event.target === this) closeCompareModal()">
-      <div class="modal-card" style="max-width: 960px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
-        <div class="modal-header" style="flex-shrink: 0; border-bottom: 1px solid #E2E8F0; background: #FFFFFF;">
-          <div>
-            <h3 style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Bảng So Sánh Quyền Lợi 4 Hạng Thẻ Hội Viên</h3>
-            <div style="font-size: 12.5px; color: #64748B; margin-top: 2px;">Đối chiếu quyền lợi tiêu chuẩn để tư vấn và nâng hạng thẻ cho khách hàng</div>
+      <div class="modal-card cmp-card-modal" id="pkgCompareModalCard">
+        <div class="cmp-backdrop" aria-hidden="true">
+          <div class="cmp-bg-motif-tr">
+            <svg viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M138 14 L254 0 L246 122 L102 256 L36 256 Z" fill="#FFFFFF" fill-opacity="0.32" />
+              <path d="M104 64 L226 36 L218 154 L182 125 L88 236 Q68 256 44 260 Q84 240 84 206 L84 140 L132 88 Z" fill="#FFFFFF" fill-opacity="0.75" />
+              <path d="M90 50 L240 16 L232 162 M196 134 L106 242" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" />
+            </svg>
           </div>
-          <button type="button" class="modal-close-btn" onclick="closeCompareModal()">&times;</button>
+          <div class="cmp-bg-motif-bl">
+            <svg viewBox="0 0 260 260" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <path d="M104 64 L226 36 L218 154 L182 125 L88 236 Q68 256 44 260 Q84 240 84 206 L84 140 L132 88 Z" fill="#FFFFFF" fill-opacity="0.65" />
+              <path d="M90 50 L240 16 L232 162" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="round" />
+            </svg>
+          </div>
         </div>
-        <div class="modal-body" id="pkgCompareBody" style="flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 18px 22px; background: #FFFFFF;"></div>
-        <div class="modal-footer" style="flex-shrink: 0; padding: 12px 22px; border-top: 1px solid #E2E8F0; background: #FFFFFF; display: flex; justify-content: flex-end;">
-          <button type="button" class="btn-secondary" onclick="closeCompareModal()">Đóng bảng so sánh</button>
+        <div class="cmp-modal-head">
+          <div class="cmp-head-brand">
+            <span class="cmp-logo-crop" id="cmpLogoCrop">
+              <img src="/img/Logo_White.png" alt="Gays Station" class="cmp-brand-logo" onerror="document.getElementById('cmpLogoCrop').style.display='none';document.getElementById('cmpLogoFallback').style.display='inline-flex';" />
+            </span>
+            <span class="cmp-logo-fallback" id="cmpLogoFallback">
+              <svg width="16" height="16" viewBox="0 0 260 260" fill="none" aria-hidden="true">
+                <path d="M104 64 L226 36 L218 154 L182 125 L88 236 Q68 256 44 260 Q84 240 84 206 L84 140 L132 88 Z" fill="#FD6E2C" />
+              </svg>
+              <span>GAYS STATION</span>
+            </span>
+            <span class="cmp-brand-sep" aria-hidden="true"></span>
+            <h3>Quyền lợi thẻ thành viên</h3>
+          </div>
+          <button type="button" class="cmp-close" onclick="closeCompareModal()" title="Đóng" aria-label="Đóng">&times;</button>
+        </div>
+        <div id="pkgCompareBody"></div>
+        <div class="cmp-footer">
+          <div class="cmp-foot-left">
+            <span class="cmp-progress-label" id="cmpProgressLabel">Kỳ hạn: 12 tháng</span>
+            <div class="cmp-progress-track" aria-hidden="true">
+              <div class="cmp-progress-fill" id="cmpProgressFill"></div>
+            </div>
+          </div>
+          <div class="cmp-pager" role="tablist" aria-label="Chuyển kỳ hạn gói tập">
+            <button type="button" class="cmp-pager-arrow" id="cmpPrevBtn" onclick="stepCmpMonths(-1)" title="Kỳ hạn trước" aria-label="Kỳ hạn trước">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <div class="cmp-pager-track" id="cmpPagerTrack">
+              <button type="button" class="cmp-pager-tab" data-m="1" onclick="setCmpMonths(1)"><span>1 tháng</span></button>
+              <button type="button" class="cmp-pager-tab" data-m="3" onclick="setCmpMonths(3)"><span>3 tháng</span><span class="cmp-pager-sub" id="cmpHint3"></span></button>
+              <button type="button" class="cmp-pager-tab" data-m="6" onclick="setCmpMonths(6)"><span>6 tháng</span><span class="cmp-pager-sub" id="cmpHint6"></span></button>
+              <button type="button" class="cmp-pager-tab is-active" data-m="12" onclick="setCmpMonths(12)"><span>12 tháng</span><span class="cmp-pager-sub" id="cmpHint12"></span></button>
+            </div>
+            <button type="button" class="cmp-pager-arrow" id="cmpNextBtn" onclick="stepCmpMonths(1)" title="Kỳ hạn tiếp theo" aria-label="Kỳ hạn tiếp theo">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <button type="button" class="cmp-fs-btn" id="cmpFullscreenBtn" onclick="toggleCompareFullscreen()" title="Bật chế độ trình chiếu toàn màn hình">
+            <svg id="cmpFsIcon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+            </svg>
+            <span id="cmpFsLabel">Toàn màn hình</span>
+          </button>
         </div>
       </div>
     </div>
@@ -406,50 +558,49 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
                 ? '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #0F172A; white-space: nowrap;"><span style="width: 6px; height: 6px; border-radius: 50%; background: #16A34A; display: inline-block;"></span>Đang mở bán</span>'
                 : '<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: #64748B; white-space: nowrap;"><span style="width: 6px; height: 6px; border-radius: 50%; background: #94A3B8; display: inline-block;"></span>Ngưng bán</span>';
 
-              const toggleLabel = p.isActive ? 'Tạm ngưng' : 'Mở bán';
+              // Đây là code để kết xuất 4 nút icon tối giản (Xem chi tiết, Sửa, Tạm ngưng/Mở bán, Xóa) thẳng hàng trong cột Thao tác của bảng Gói tập
+              // Cách code hoạt động: Dùng chung hệ thống .action-bar và .icon-btn (30x30px nền trong suốt) kèm tooltip tiếng Việt cho từng nút
+              const toggleTitle = p.isActive ? 'Tạm ngưng bán' : 'Mở bán lại';
+              const toggleSvg = p.isActive
+                ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg>'
+                : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>';
+              const eyeBtnHtml = '<button type="button" class="icon-btn icon-btn--primary" title="Xem chi tiết gói" aria-label="Xem chi tiết gói" data-pkg-id="' + esc(p.id) + '" onclick="openPkgDetailById(this.getAttribute(&quot;data-pkg-id&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>';
               const actionHtml = CAN_MANAGE
-                ? '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;">' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="openPkgDetailById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #334155; cursor: pointer;">Chi tiết</button>' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="openEditPackageById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #0088FF; cursor: pointer;">Sửa</button>' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="togglePackageStatusById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #475569; cursor: pointer;">' + toggleLabel + '</button>' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="deletePackageById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #FECACA; border-radius: 6px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: #DC2626; cursor: pointer;">Xóa</button>' +
+                ? '<div class="action-bar">' +
+                    eyeBtnHtml +
+                    '<button type="button" class="icon-btn" title="Chỉnh sửa gói" aria-label="Chỉnh sửa gói" data-pkg-id="' + esc(p.id) + '" onclick="openEditPackageById(this.getAttribute(&quot;data-pkg-id&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg></button>' +
+                    '<button type="button" class="icon-btn" title="' + toggleTitle + '" aria-label="' + toggleTitle + '" data-pkg-id="' + esc(p.id) + '" onclick="togglePackageStatusById(this.getAttribute(&quot;data-pkg-id&quot;))">' + toggleSvg + '</button>' +
+                    '<button type="button" class="icon-btn icon-btn--danger" title="Xóa gói" aria-label="Xóa gói" data-pkg-id="' + esc(p.id) + '" onclick="deletePackageById(this.getAttribute(&quot;data-pkg-id&quot;))"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg></button>' +
                   '</div>'
-                : '<div style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px;">' +
-                    '<button type="button" data-pkg-id="' + esc(p.id) + '" onclick="openPkgDetailById(this.getAttribute(&quot;data-pkg-id&quot;))" style="background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; color: #0088FF; cursor: pointer;">Xem chi tiết</button>' +
-                  '</div>';
+                : '<div class="action-bar">' + eyeBtnHtml + '</div>';
 
               return '<tr data-id="' + esc(p.id) + '">' +
-                '<td>' +
-                  '<div style="font-weight: 700; color: #0F172A; font-size: 13.5px;">' + esc(p.name) + '</div>' +
-                  '<div style="font-size: 11.5px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 1px;">' + esc(p.code) + '</div>' +
+                '<td class="col-pkg-name">' +
+                  '<div class="pkg-cell-ellipsis" style="font-weight: 700; color: #0F172A; font-size: 13px;" title="' + esc(p.name) + '">' + esc(p.name) + '</div>' +
+                  '<div class="pkg-cell-ellipsis" style="font-size: 11px; color: #64748B; font-variant-numeric: tabular-nums; margin-top: 1px;" title="' + esc(p.code) + '">' + esc(p.code) + '</div>' +
                   tierHtml +
                 '</td>' +
-                '<td><span style="color: #334155; font-weight: 600; font-size: 12.5px; white-space: nowrap;">' + esc(getCategoryText(p.category)) + '</span></td>' +
-                '<td style="font-size: 12.5px; color: #0F172A; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">' + esc(p.durationText) + '</td>' +
-                '<td style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 800; color: #0088FF; font-size: 13.5px; white-space: nowrap;">' + esc(fmtVnd(p.price)) + '</td>' +
-                '<td style="max-width: 280px;">' +
-                  '<div title="' + esc(summaryText) + '" style="max-width: 280px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: #475569;">' + esc(summaryText) + '</div>' +
+                '<td class="col-pkg-cat"><span class="pkg-cell-ellipsis" style="color: #334155; font-weight: 600; font-size: 12px;" title="' + esc(getCategoryText(p.category)) + '">' + esc(getCategoryText(p.category)) + '</span></td>' +
+                '<td class="col-pkg-dur" style="font-size: 12px; color: #0F172A; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap;">' + esc(p.durationText) + '</td>' +
+                '<td class="col-pkg-price" style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: #0088FF; font-size: 13px; white-space: nowrap;">' + esc(fmtVnd(p.price)) + '</td>' +
+                '<td class="col-pkg-perks">' +
+                  '<div class="pkg-cell-ellipsis" title="' + esc(summaryText) + '" style="font-size: 12px; color: #475569;">' + esc(summaryText) + '</div>' +
                 '</td>' +
-                '<td>' + statusHtml + '</td>' +
-                '<td style="text-align: right; white-space: nowrap;">' + actionHtml + '</td>' +
+                '<td class="col-pkg-status">' + statusHtml + '</td>' +
+                '<td class="col-pkg-actions" style="text-align: right; white-space: nowrap;">' + actionHtml + '</td>' +
               '</tr>';
             }).join('');
           }
 
           const pgBar = document.getElementById('pkgCustomPagination');
-          if (pgBar) {
-            if (matched.length === 0) {
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>0</b> trên tổng số <b>0</b> gói tập</div><div></div>';
-            } else if (matched.length <= perPage) {
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>1 - ' + matched.length + '</b> trên tổng số <b>' + matched.length + '</b> gói tập</div><div></div>';
-            } else {
-              let btns = '';
-              for (let p = 1; p <= totalPages; p++) {
-                const isAct = p === currentPage;
-                btns += '<button type="button" onclick="goPkgPage(' + p + ')" style="width: 30px; height: 30px; border-radius: 6px; border: 1px solid ' + (isAct ? '#0088FF' : '#E2E8F0') + '; background: ' + (isAct ? '#0088FF' : '#FFFFFF') + '; color: ' + (isAct ? '#FFFFFF' : '#0F172A') + '; font-weight: 700; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums;">' + p + '</button>';
-              }
-              pgBar.innerHTML = '<div style="font-size: 12.5px; color: #64748B; font-variant-numeric: tabular-nums;">Hiển thị <b>' + (start + 1) + ' - ' + Math.min(start + slice.length, matched.length) + '</b> trên tổng số <b>' + matched.length + '</b> gói tập</div><div style="display: flex; gap: 6px;">' + btns + '</div>';
-            }
+          if (pgBar && typeof window.renderStandardPaginationBar === 'function') {
+            window.renderStandardPaginationBar(pgBar, {
+              totalItems: matched.length,
+              currentPage: currentPage,
+              perPage: perPage,
+              itemLabel: 'gói tập',
+              onPageFnName: 'goPkgPage'
+            });
           }
         }
 
@@ -475,66 +626,275 @@ function buildPackageClientScripts(packages = [], canManagePackages = false) {
         }
         window.goPkgPage = goPkgPage;
 
+        // Đây là code để hiển thị / xử lý bảng Quyền lợi thẻ thành viên đặt trong 1 khối nền trắng thống nhất (.cmp-sheet) nổi trên bìa xanh thương hiệu Gays Station
+        // Cách code hoạt động: Loại bỏ hoàn toàn mảng màu chỏi nhau và hình vẽ nền đè chữ; đồng bộ 4 cột liền mạch trong 1 thẻ trắng, giữ nguyên thanh lướt 4 kỳ hạn và chế độ Toàn màn hình
+        const CMP_MONTHS_ORDER = [1, 3, 6, 12];
+        const CMP_REF_PRICE = {
+          1: { 1: 320000, 3: 900000, 6: 1800000, 12: 3120000 },
+          2: { 1: 480000, 3: 1320000, 6: 2400000, 12: 4200000 },
+          3: { 1: 720000, 3: 1980000, 6: 3600000, 12: 6200000 },
+          4: { 1: 1500000, 3: 4140000, 6: 7500000, 12: 12800000 }
+        };
+        const CMP_TIERS = [
+          { level: 1, slug: 'standard', title: 'Standard', cls: 'cmp-c1', eyebrow: '' },
+          { level: 2, slug: 'lady', title: 'Lady Zone', cls: 'cmp-c2', eyebrow: '' },
+          { level: 3, slug: 'vip', title: 'VIP All-Access', cls: 'cmp-c3', eyebrow: 'Đề xuất' },
+          { level: 4, slug: 'private', title: 'Private Centuryon', cls: 'cmp-c4', eyebrow: '' }
+        ];
+        let cmpMonths = 12;
+        let cmpSwipeStartX = null;
+
+        function cmpRound1000(n) { return Math.round(Number(n) / 1000) * 1000; }
+        function cmpMoney(n) { return new Intl.NumberFormat('vi-VN').format(Math.round(Number(n) || 0)) + ' đ'; }
+
+        function cmpRepPkg(level) {
+          const list = PKG_STATE.filter((p) => p.category === 'MEMBERSHIP' && Number(p.tierLevel) === level);
+          if (list.length === 0) return null;
+          return list.find((p) => Number(p.durationDays) === 180) || list[list.length - 1];
+        }
+
+        function cmpTierPrice(level, months) {
+          const target = months === 12 ? 365 : months * 30;
+          const tol = months === 12 ? 10 : 7;
+          const hit = PKG_STATE.find((p) => p.category === 'MEMBERSHIP' && Number(p.tierLevel) === level && Math.abs(Number(p.durationDays) - target) <= tol && Number(p.price) > 0);
+          if (hit) return cmpRound1000(hit.price);
+          const ref = CMP_REF_PRICE[level] && CMP_REF_PRICE[level][months];
+          return ref ? cmpRound1000(ref) : 0;
+        }
+
+        function cmpPricing(level, months) {
+          const total = cmpTierPrice(level, months);
+          if (!total) return null;
+          const base = cmpTierPrice(level, 1);
+          const original = base * months;
+          const saving = months > 1 && original > total ? (original - total) : 0;
+          return {
+            total: total,
+            monthly: months > 1 ? cmpRound1000(total / months) : total,
+            original: original,
+            saving: saving,
+            pct: saving > 0 && original > 0 ? Math.round((saving / original) * 100) : 0
+          };
+        }
+
+        function cmpDynHtml(t) {
+          const pr = cmpPricing(t.level, cmpMonths);
+          if (!pr) {
+            return '<div class="cmp-card-price is-empty"><span class="cmp-amount">Liên hệ tại quầy</span></div>';
+          }
+          let lines = '<div class="cmp-card-price"><span class="cmp-amount">' + cmpMoney(pr.monthly) + '</span><span class="cmp-per">/ tháng</span></div>';
+          if (cmpMonths === 1 || pr.saving <= 0) {
+            lines += '<div class="cmp-card-line">Thanh toán từng tháng</div>';
+          } else {
+            lines += '<div class="cmp-card-line">Tổng ' + cmpMoney(pr.total) + ' &middot; Giảm ' + pr.pct + '%</div>';
+          }
+          return lines;
+        }
+
+        function updateCmpPagerUi() {
+          const idx = CMP_MONTHS_ORDER.indexOf(cmpMonths);
+          const safeIdx = idx < 0 ? 3 : idx;
+          const pct = ((safeIdx + 1) / CMP_MONTHS_ORDER.length) * 100;
+          const fill = document.getElementById('cmpProgressFill');
+          const lbl = document.getElementById('cmpProgressLabel');
+          const prevBtn = document.getElementById('cmpPrevBtn');
+          const nextBtn = document.getElementById('cmpNextBtn');
+          if (fill) fill.style.width = pct + '%';
+          if (lbl) lbl.innerText = 'Kỳ hạn: ' + cmpMonths + ' tháng (' + (safeIdx + 1) + '/4)';
+          if (prevBtn) prevBtn.disabled = safeIdx <= 0;
+          if (nextBtn) nextBtn.disabled = safeIdx >= CMP_MONTHS_ORDER.length - 1;
+
+          const track = document.getElementById('cmpPagerTrack');
+          if (track) {
+            track.querySelectorAll('.cmp-pager-tab').forEach((b) => {
+              b.classList.toggle('is-active', Number(b.getAttribute('data-m')) === cmpMonths);
+            });
+          }
+
+          [3, 6, 12].forEach((m) => {
+            const best = Math.max.apply(null, CMP_TIERS.map((t) => { const pr = cmpPricing(t.level, m); return pr ? pr.pct : 0; }));
+            const el = document.getElementById('cmpHint' + m);
+            if (el) el.innerText = best > 0 ? ('-' + best + '%') : '';
+          });
+        }
+
+        function setCmpMonths(m) {
+          const nextM = CMP_MONTHS_ORDER.includes(Number(m)) ? Number(m) : 12;
+          if (nextM === cmpMonths && document.querySelector('#pkgCompareBody .cmp-grid')) {
+            updateCmpPagerUi();
+            return;
+          }
+          const dir = nextM > cmpMonths ? 'left' : 'right';
+          cmpMonths = nextM;
+          updateCmpPagerUi();
+
+          const grid = document.querySelector('#pkgCompareBody .cmp-grid');
+          if (!grid) return;
+          const slideCls = dir === 'left' ? 'is-slide-left' : 'is-slide-right';
+          grid.classList.add(slideCls);
+          setTimeout(() => {
+            grid.querySelectorAll('.cmp-card-dyn').forEach((el) => {
+              const t = CMP_TIERS.find((x) => String(x.level) === el.getAttribute('data-level'));
+              if (t) el.innerHTML = cmpDynHtml(t);
+            });
+            grid.classList.remove(slideCls);
+          }, 140);
+        }
+        window.setCmpMonths = setCmpMonths;
+
+        function stepCmpMonths(delta) {
+          const idx = CMP_MONTHS_ORDER.indexOf(cmpMonths);
+          const nextIdx = Math.min(Math.max(0, (idx < 0 ? 3 : idx) + delta), CMP_MONTHS_ORDER.length - 1);
+          if (nextIdx !== idx) setCmpMonths(CMP_MONTHS_ORDER[nextIdx]);
+        }
+        window.stepCmpMonths = stepCmpMonths;
+
+        function syncCompareFullscreenBtn(isFs) {
+          const lbl = document.getElementById('cmpFsLabel');
+          const icon = document.getElementById('cmpFsIcon');
+          if (lbl) lbl.innerText = isFs ? 'Thu gọn' : 'Toàn màn hình';
+          if (icon) {
+            icon.innerHTML = isFs
+              ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+              : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+          }
+        }
+
+        function isCompareFullscreenActive() {
+          const card = document.getElementById('pkgCompareModalCard');
+          return Boolean((card && card.classList.contains('is-fullscreen')) || (document.fullscreenElement && card && document.fullscreenElement === card));
+        }
+
+        function exitCompareFullscreen() {
+          const card = document.getElementById('pkgCompareModalCard');
+          if (card) card.classList.remove('is-fullscreen');
+          if (document.fullscreenElement && document.exitFullscreen) {
+            try { document.exitFullscreen().catch(() => {}); } catch (_) {}
+          }
+          syncCompareFullscreenBtn(false);
+        }
+
+        function toggleCompareFullscreen() {
+          const card = document.getElementById('pkgCompareModalCard');
+          if (!card) return;
+          if (isCompareFullscreenActive()) {
+            exitCompareFullscreen();
+            return;
+          }
+          card.classList.add('is-fullscreen');
+          syncCompareFullscreenBtn(true);
+          if (typeof card.requestFullscreen === 'function') {
+            try {
+              const p = card.requestFullscreen();
+              if (p && typeof p.catch === 'function') {
+                p.catch(() => {});
+              }
+            } catch (_) {}
+          }
+        }
+        window.toggleCompareFullscreen = toggleCompareFullscreen;
+
+        document.addEventListener('fullscreenchange', () => {
+          const card = document.getElementById('pkgCompareModalCard');
+          if (!card) return;
+          if (document.fullscreenElement === card) {
+            card.classList.add('is-fullscreen');
+            syncCompareFullscreenBtn(true);
+          } else {
+            card.classList.remove('is-fullscreen');
+            syncCompareFullscreenBtn(false);
+          }
+        });
+
+        function bindCompareSwipe(bodyEl) {
+          if (!bodyEl || bodyEl.dataset.swipeBound === '1') return;
+          bodyEl.dataset.swipeBound = '1';
+          bodyEl.addEventListener('pointerdown', (e) => {
+            if (e.button && e.button !== 0) return;
+            cmpSwipeStartX = e.clientX;
+          });
+          bodyEl.addEventListener('pointerup', (e) => {
+            if (cmpSwipeStartX === null) return;
+            const dx = e.clientX - cmpSwipeStartX;
+            cmpSwipeStartX = null;
+            if (Math.abs(dx) >= 48) {
+              stepCmpMonths(dx < 0 ? 1 : -1);
+            }
+          });
+          bodyEl.addEventListener('pointercancel', () => { cmpSwipeStartX = null; });
+        }
+
         function openCompareModal() {
           const body = document.getElementById('pkgCompareBody');
           if (!body) return;
-          const getRepTierPkg = (lvl) => {
-            const list = PKG_STATE.filter((p) => p.category === 'MEMBERSHIP' && Number(p.tierLevel) === lvl);
-            if (list.length === 0) return null;
-            return list.find((p) => Number(p.durationDays) === 180) || list[list.length - 1];
-          };
-          const t1 = getRepTierPkg(1);
-          const t2 = getRepTierPkg(2);
-          const t3 = getRepTierPkg(3);
-          const t4 = getRepTierPkg(4);
-          const tiers = [
-            { title: 'Standard', sub: 'Cấp 1 - Tiêu chuẩn', pkg: t1 },
-            { title: 'Lady Zone', sub: 'Cấp 2 - Riêng tư cho nữ', pkg: t2 },
-            { title: 'VIP All-Access', sub: 'Cấp 3 - Toàn hệ thống', pkg: t3 },
-            { title: 'Private Centuryon', sub: 'Cấp 4 - Độc bản cao cấp', pkg: t4 }
-          ];
+          cmpMonths = 12;
+          exitCompareFullscreen();
+          const tiers = CMP_TIERS.map((t) => Object.assign({}, t, { pkg: cmpRepPkg(t.level) }));
 
-          const yesNo = (flag) => flag
-            ? '<span style="color: #15803D; font-weight: 700;">Miễn phí</span>'
-            : '<span style="color: #64748B;">Không bao gồm</span>';
+          const dash = '<span class="cmp-dash">&mdash;</span>';
+          const yesNo = (flag) => flag ? '<span class="cmp-free">Miễn phí</span>' : dash;
+          const txt = (v) => (v ? '<span class="cmp-val-text">' + esc(v) + '</span>' : dash);
 
           const rowsSpec = [
-            { label: 'Mức giá tham khảo', render: (t) => t.pkg ? ('<b style="color:#0088FF; font-variant-numeric: tabular-nums;">' + fmtVnd(t.pkg.price) + '</b><div style="font-size:11px; color:#64748B;">' + esc(t.pkg.name) + '</div>') : '-' },
-            { label: 'Phạm vi chi nhánh', render: (t) => esc(t.pkg?.perksJson?.branch_scope || '-') },
-            { label: 'Khu vực tập luyện', render: (t) => esc(t.pkg?.perksJson?.access_zones || '-') },
+            { label: 'Phạm vi chi nhánh', render: (t) => txt(t.pkg?.perksJson?.branch_scope) },
+            { label: 'Khu vực tập luyện', render: (t) => txt(t.pkg?.perksJson?.access_zones) },
             { label: 'Khăn tập hàng ngày', render: (t) => yesNo(Boolean(t.pkg?.perksJson?.towel_free)) },
             { label: 'Xông hơi khô / ướt', render: (t) => yesNo(Boolean(t.pkg?.perksJson?.sauna_access)) },
-            { label: 'Quầy nước / Whey & BCAA', render: (t) => esc(t.pkg?.perksJson?.drink_whey_info || '-') },
-            { label: 'Tủ đồ cá nhân (Locker)', render: (t) => esc(t.pkg?.perksJson?.locker_type || '-') },
-            { label: 'Đo chỉ số InBody', render: (t) => { const q = Number(t.pkg?.perksJson?.inbody_quota || 0); return q > 0 ? ('<b>' + q + '</b> lần / tháng') : '<span style="color:#64748B;">Tính phí lẻ</span>'; } },
-            { label: 'Lượt dẫn khách mời', render: (t) => { const g = Number(t.pkg?.perksJson?.guest_pass_quota || 0); return g > 0 ? ('<b>' + g + '</b> khách / tháng') : '<span style="color:#64748B;">Không có</span>'; } },
-            { label: 'Bảo lưu tối đa', render: (t) => { const f = Number(t.pkg?.perksJson?.freeze_days_max || 0); return f > 0 ? ('<b>' + f + '</b> ngày') : '<span style="color:#64748B;">Không áp dụng</span>'; } }
+            { label: 'Quầy nước / Whey & BCAA', render: (t) => txt(t.pkg?.perksJson?.drink_whey_info) },
+            { label: 'Tủ đồ cá nhân (Locker)', render: (t) => txt(t.pkg?.perksJson?.locker_type) },
+            { label: 'Đo chỉ số InBody', render: (t) => { const q = Number(t.pkg?.perksJson?.inbody_quota || 0); return q > 0 ? ('<b>' + q + '</b>&nbsp;lần / tháng') : dash; } },
+            { label: 'Lượt dẫn khách mời', render: (t) => { const g = Number(t.pkg?.perksJson?.guest_pass_quota || 0); return g > 0 ? ('<b>' + g + '</b>&nbsp;khách / tháng') : dash; } },
+            { label: 'Bảo lưu tối đa', render: (t) => { const f = Number(t.pkg?.perksJson?.freeze_days_max || 0); return f > 0 ? ('<b>' + f + '</b>&nbsp;ngày') : dash; } }
           ];
 
-          body.innerHTML = '' +
-            '<table style="width: 100%; border-collapse: collapse; font-size: 13px; background: #FFFFFF;">' +
-              '<thead>' +
-                '<tr style="background: #F8FAFC;">' +
-                  '<th style="border: 1px solid #E2E8F0; padding: 10px 12px; text-align: left; width: 190px; color: #0F172A;">Tiêu chí quyền lợi</th>' +
-                  tiers.map((t, idx) => '<th style="border: 1px solid #E2E8F0; padding: 10px 12px; text-align: center; color: ' + (idx >= 2 ? '#0088FF' : '#0F172A') + '; background: ' + (idx === 2 ? '#EBF5FF' : '#F8FAFC') + ';">' +
-                    '<div style="font-size: 14px; font-weight: 800;">' + esc(t.title) + '</div>' +
-                    '<div style="font-size: 11px; font-weight: 600; color: #64748B; margin-top: 2px;">' + esc(t.sub) + '</div>' +
-                  '</th>').join('') +
-                '</tr>' +
-              '</thead>' +
-              '<tbody>' +
-                rowsSpec.map((r) => '<tr>' +
-                  '<td style="border: 1px solid #E2E8F0; padding: 9px 12px; font-weight: 600; color: #334155;">' + esc(r.label) + '</td>' +
-                  tiers.map((t, idx) => '<td style="border: 1px solid #E2E8F0; padding: 9px 12px; text-align: center; color: #0F172A; background: ' + (idx === 2 ? '#FAFCFF' : '#FFFFFF') + ';">' + r.render(t) + '</td>').join('') +
-                '</tr>').join('') +
-              '</tbody>' +
-            '</table>';
+          const labelCol = '<div class="cmp-label-col">' +
+            '<div class="cmp-label-head">Tiêu chí quyền lợi</div>' +
+            rowsSpec.map((r) => '<div class="cmp-label-row">' + esc(r.label) + '</div>').join('') +
+          '</div>';
 
+          const tierCols = tiers.map((t) =>
+            '<div class="cmp-col ' + t.cls + '">' +
+              '<div class="cmp-col-inner">' +
+                '<div class="cmp-head-cell">' +
+                  '<div>' +
+                    '<div class="cmp-eyebrow-row">' + (t.eyebrow ? '<span class="cmp-vip-tag">' + esc(t.eyebrow) + '</span>' : '') + '</div>' +
+                    '<div class="cmp-card-name">' + esc(t.title) + '</div>' +
+                  '</div>' +
+                  '<div class="cmp-card-dyn" data-level="' + t.level + '">' + cmpDynHtml(t) + '</div>' +
+                '</div>' +
+                rowsSpec.map((r) => '<div class="cmp-row-cell">' + r.render(t) + '</div>').join('') +
+              '</div>' +
+            '</div>'
+          ).join('');
+
+          body.innerHTML = '<div class="cmp-sheet"><div class="cmp-grid">' + labelCol + tierCols + '</div></div>';
+          bindCompareSwipe(body);
+          updateCmpPagerUi();
           openModal('pkgCompareModal');
         }
         window.openCompareModal = openCompareModal;
 
+        document.addEventListener('keydown', (e) => {
+          const m = document.getElementById('pkgCompareModal');
+          if (!m || !m.classList.contains('is-open')) return;
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            stepCmpMonths(-1);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            stepCmpMonths(1);
+          } else if (e.key === 'Escape') {
+            if (isCompareFullscreenActive()) {
+              e.preventDefault();
+              exitCompareFullscreen();
+            } else {
+              closeCompareModal();
+            }
+          }
+        });
+
         function closeCompareModal() {
+          exitCompareFullscreen();
           closeModal('pkgCompareModal');
         }
         window.closeCompareModal = closeCompareModal;
@@ -916,12 +1276,38 @@ function renderPackagePage(packages = [], currentUser = null) {
     </div>
   `;
 
+  // Đây là code để cấu hình CSS chống che breadcrumb và chống tràn ngang bảng #packageTable khi mở rộng Sidebar (260px)
+  // Cách code hoạt động: Thêm khoảng đệm trên cho .admin-main/.breadcrumb-row, dùng table-layout: fixed với 5 cột ngắn cố định và 2 cột văn bản dài co giãn bằng calc() kèm ellipsis
   const content = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
-      #packageTable td { padding: 13px 16px; vertical-align: middle; }
-      @media (max-width: 1100px) {
+      .admin-main { padding-top: 28px !important; }
+      .breadcrumb-row { margin-top: 4px; padding-top: 2px; }
+      .pkg-table-container { width: 100%; overflow-x: auto; }
+      #packageTable { width: 100%; table-layout: fixed; }
+      #packageTable th,
+      #packageTable td { padding: 11px 8px; vertical-align: middle; }
+      #packageTable th:first-child,
+      #packageTable td:first-child { padding-left: 16px; }
+      #packageTable th:last-child,
+      #packageTable td:last-child { padding-right: 16px; }
+      #packageTable .col-pkg-name { width: calc((100% - 592px) * 0.46); }
+      #packageTable .col-pkg-cat { width: 116px; }
+      #packageTable .col-pkg-dur { width: 104px; }
+      #packageTable .col-pkg-price { width: 110px; }
+      #packageTable .col-pkg-perks { width: calc((100% - 592px) * 0.54); }
+      #packageTable .col-pkg-status { width: 106px; }
+      #packageTable .col-pkg-actions { width: 156px; text-align: right; }
+      .pkg-cell-ellipsis {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      @media (max-width: 1150px) {
         .pkg-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+        #packageTable { min-width: 920px; }
       }
     </style>
 
@@ -960,32 +1346,32 @@ function renderPackagePage(packages = [], currentUser = null) {
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container pkg-table-container">
         <table class="data-table" id="packageTable" data-custom-pagination="true">
           <thead>
             <tr>
-              <th>Tên gói &amp; Mã gói</th>
-              <th>Phân loại</th>
-              <th>Thời hạn / Số lượt</th>
-              <th style="text-align: right;">Giá niêm yết</th>
-              <th>Tóm tắt quyền lợi</th>
-              <th>Trạng thái</th>
-              <th style="text-align: right; white-space: nowrap;">Thao tác</th>
+              <th class="col-pkg-name">Tên gói &amp; Mã gói</th>
+              <th class="col-pkg-cat">Phân loại</th>
+              <th class="col-pkg-dur">Thời hạn / Lượt</th>
+              <th class="col-pkg-price" style="text-align: right;">Giá niêm yết</th>
+              <th class="col-pkg-perks">Tóm tắt quyền lợi</th>
+              <th class="col-pkg-status">Trạng thái</th>
+              <th class="col-pkg-actions" style="text-align: right; white-space: nowrap;">Thao tác</th>
             </tr>
           </thead>
           <tbody id="pkgTableBody"></tbody>
         </table>
       </div>
 
-      <div id="pkgCustomPagination" style="display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid #E2E8F0; background: #FFFFFF;"></div>
+      <div id="pkgCustomPagination" class="pagination-bar"></div>
     </div>
   `;
 
+  // Đây là code để kết xuất trang Gói tập & Dịch vụ (/project/packages) với tiêu đề rút gọn, giữ nguyên headerActions
+  // Cách code hoạt động: Truyền title 'Gói tập & Dịch vụ' vào renderLayout, lược bỏ subtitle
   return renderLayout({
-    title: 'Quản lý Gói tập & Dịch vụ PT',
+    title: 'Gói tập & Dịch vụ',
     activeNav: 'packages',
-    breadcrumb: 'Gói tập & Dịch vụ',
-    subtitle: 'Danh mục 4 nhóm sản phẩm chuẩn chuỗi phòng tập, cấu hình quyền lợi và bảng so sánh hạng thẻ',
     headerActions,
     content,
     modals: renderPackageModals(canManagePackages),

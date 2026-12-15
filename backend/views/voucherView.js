@@ -300,8 +300,10 @@ function renderVoucherPage(vouchers = [], currentUser = null) {
     </script>
   `;
 
+  // Đây là code để kết xuất trang Ưu đãi (/project/vouchers) với tiêu đề rút gọn đồng bộ Sidebar
+  // Cách code hoạt động: Truyền title 'Ưu đãi' vào renderLayout
   return renderLayout({
-    title: 'Quản lý Mã ưu đãi',
+    title: 'Ưu đãi',
     activeNav: 'vouchers',
     breadcrumb: 'Mã ưu đãi',
     content: content,

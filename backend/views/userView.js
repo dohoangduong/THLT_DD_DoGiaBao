@@ -167,14 +167,15 @@ function buildUserClientScripts({ users = [], contracts = [], packages = [], mem
           return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(Number(amount) || 0);
         }
 
+        // Đây là code để lấy ca trực hiện hành an toàn từ cookie/localStorage sau khi gỡ cụm chọn ca khỏi Header chung
+        // Cách code hoạt động: Đọc cookie gs_shift hoặc localStorage ACTIVE_SHIFT (mặc định morning), chuẩn hóa night -> evening mà không truy vấn DOM Header cũ
         function getActiveHeaderShift() {
-          const activeBtn = document.querySelector('#shiftSwitcherBar .shift-btn.is-active');
-          if (activeBtn) {
-            const s = activeBtn.getAttribute('data-shift');
-            return s === 'night' ? 'evening' : (s || 'morning');
-          }
           const m = document.cookie.match(/(?:^|;\\s*)gs_shift=([^;]+)/);
           if (m) return m[1] === 'night' ? 'evening' : m[1];
+          try {
+            const saved = localStorage.getItem('ACTIVE_SHIFT');
+            if (saved) return saved === 'night' ? 'evening' : saved;
+          } catch (_) {}
           return 'morning';
         }
 
@@ -660,14 +661,50 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
   const packages = Array.isArray(extra.packages) ? extra.packages : [];
   const memberAddons = Array.isArray(extra.memberAddons) ? extra.memberAddons : [];
 
+  // Đây là code để định nghĩa CSS Clean Light Mode cho bảng #userTable, tối ưu độ rộng 7 cột với cụm 4 nút icon tối giản (.action-bar / .icon-btn) chống tràn ngang khi mở Sidebar
+  // Cách code hoạt động: Dùng table-layout: fixed với 3 cột cuối cố định (108px, 112px, 156px) và 4 cột văn bản co giãn bằng calc() kèm text-overflow: ellipsis
   const statusStyles = `
     <style>
       .admin-content-area, .admin-main { background-color: #F5F6F8 !important; }
+      .user-table-container {
+        width: 100%;
+        overflow-x: auto;
+      }
+      #userTable {
+        width: 100%;
+        table-layout: fixed;
+      }
+      #userTable th,
+      #userTable td {
+        padding: 10px 8px;
+      }
+      #userTable th:first-child,
+      #userTable td:first-child {
+        padding-left: 16px;
+      }
+      #userTable th:last-child,
+      #userTable td:last-child {
+        padding-right: 16px;
+      }
+      #userTable .col-member { width: calc((100% - 376px) * 0.25); }
+      #userTable .col-contact { width: calc((100% - 376px) * 0.27); }
+      #userTable .col-package { width: calc((100% - 376px) * 0.24); }
+      #userTable .col-branch { width: calc((100% - 376px) * 0.24); }
+      #userTable .col-app { width: 108px; }
+      #userTable .col-status { width: 112px; }
+      #userTable .col-actions { width: 156px; text-align: right; }
+      .user-cell-ellipsis {
+        display: block;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
       .user-status-plain {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        font-size: 12.5px;
+        font-size: 12px;
         font-weight: 500;
         color: var(--text-main);
         white-space: nowrap;
@@ -681,6 +718,11 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
         border-radius: 50%;
         flex-shrink: 0;
         display: inline-block;
+      }
+      @media (max-width: 1150px) {
+        #userTable {
+          min-width: 920px;
+        }
       }
     </style>
   `;
@@ -718,17 +760,17 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
         </div>
       </div>
 
-      <div class="table-container">
+      <div class="table-container user-table-container">
         <table class="data-table" id="userTable">
           <thead>
             <tr>
-              <th>Hội viên &amp; Mã thẻ</th>
-              <th>Liên lạc</th>
-              <th>Hạng thẻ &amp; Add-on</th>
-              <th>Cơ sở tập luyện</th>
-              <th>Tài khoản App</th>
-              <th>Trạng thái</th>
-              <th style="text-align: right; white-space: nowrap;">Thao tác</th>
+              <th class="col-member">Hội viên &amp; Mã thẻ</th>
+              <th class="col-contact">Liên lạc</th>
+              <th class="col-package">Hạng thẻ &amp; Add-on</th>
+              <th class="col-branch">Cơ sở tập luyện</th>
+              <th class="col-app">Tài khoản App</th>
+              <th class="col-status">Trạng thái</th>
+              <th class="col-actions" style="white-space: nowrap;">Thao tác</th>
             </tr>
           </thead>
           <tbody>
@@ -742,61 +784,69 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
               const addonLine = uAddons.length > 0
                 ? `${uAddons.length} DV đang mở${remCreds > 0 ? ` (${remCreds} lượt)` : ''}`
                 : 'Chưa có Add-on';
+              const pkgLabel = curMem ? curMem.packageName : 'Chưa kích hoạt thẻ';
+              const emailLabel = safeEmail || 'Chưa cập nhật Email';
+              // Đây là biến xác định tài khoản Quản trị Master được bảo vệ (giữ nguyên đủ 4 nút nhưng vô hiệu hóa Khóa/Xóa kèm tooltip tiếng Việt)
+              const isProtectedMaster = (u.id === 'WTDCC00197642' || u.role === 'admin');
 
               return `
               <tr data-id="${escapeAttr(u.id)}" data-name="${escapeAttr((u.fullName || '').toLowerCase())}" data-phone="${escapeAttr(u.phoneNumber || '')}" data-email="${escapeAttr(safeEmail.toLowerCase())}" data-code="${escapeAttr((u.memberId || '').toLowerCase())}" data-status="${escapeAttr(u.status)}" data-app-activated="${isActivated ? '1' : '0'}">
-                <td>
-                  <div style="font-weight: 700; color: var(--text-main);">${escapeAttr(u.fullName)}</div>
-                  <div style="font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums;">${escapeAttr(u.memberId)}</div>
+                <td class="col-member">
+                  <div class="user-cell-ellipsis" style="font-weight: 700; color: var(--text-main);" title="${escapeAttr(u.fullName)}">${escapeAttr(u.fullName)}</div>
+                  <div class="user-cell-ellipsis" style="font-size: 11px; color: var(--text-dim); font-variant-numeric: tabular-nums;" title="${escapeAttr(u.memberId)}">${escapeAttr(u.memberId)}</div>
                 </td>
-                <td>
-                  <div style="font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px;">${escapeAttr(u.phoneNumber)}</div>
-                  <div style="font-size: 11px; color: var(--text-dim);">${safeEmail ? escapeAttr(safeEmail) : 'Chưa cập nhật Email'}</div>
+                <td class="col-contact">
+                  <div class="user-cell-ellipsis" style="font-variant-numeric: tabular-nums; font-weight: 600; font-size: 12px;" title="${escapeAttr(u.phoneNumber)}">${escapeAttr(u.phoneNumber)}</div>
+                  <div class="user-cell-ellipsis" style="font-size: 11px; color: var(--text-dim);" title="${escapeAttr(emailLabel)}">${escapeAttr(emailLabel)}</div>
                 </td>
-                <td>
-                  <div style="font-size: 12.5px; font-weight: 700; color: ${curMem ? '#0088FF' : '#64748B'};">${curMem ? escapeAttr(curMem.packageName) : 'Chưa kích hoạt thẻ'}</div>
-                  <div id="usrAddonCell-${escapeAttr(u.id)}" style="font-size: 11.5px; color: #475569; font-variant-numeric: tabular-nums;">${escapeAttr(addonLine)}</div>
+                <td class="col-package">
+                  <div class="user-cell-ellipsis" style="font-size: 12px; font-weight: 700; color: ${curMem ? '#0088FF' : '#64748B'};" title="${escapeAttr(pkgLabel)}">${escapeAttr(pkgLabel)}</div>
+                  <div id="usrAddonCell-${escapeAttr(u.id)}" class="user-cell-ellipsis" style="font-size: 11px; color: #475569; font-variant-numeric: tabular-nums;" title="${escapeAttr(addonLine)}">${escapeAttr(addonLine)}</div>
                 </td>
-                <td style="font-size: 12px; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeAttr(u.branch)}">${escapeAttr(u.branch)}</td>
-                <td>
+                <td class="col-branch" style="font-size: 12px;">
+                  <div class="user-cell-ellipsis" title="${escapeAttr(u.branch)}">${escapeAttr(u.branch)}</div>
+                </td>
+                <td class="col-app">
                   <span class="user-status-plain ${isActivated ? 'is-activated' : 'is-unactivated'}">
                     <span class="user-status-dot" style="background: ${isActivated ? '#16A34A' : '#94A3B8'};"></span>
                     ${isActivated ? 'Đã kích hoạt' : 'Chưa kích hoạt'}
                   </span>
                 </td>
-                <td>
+                <td class="col-status">
                   <span class="user-status-plain ${u.status === 'active' ? '' : 'is-blocked'}">
                     <span class="user-status-dot" style="background: ${u.status === 'active' ? '#16A34A' : '#EF4444'};"></span>
                     ${u.status === 'active' ? 'Đang hoạt động' : 'Tạm khóa'}
                   </span>
                 </td>
-                <td style="text-align: right; white-space: nowrap;">
-                  <div class="btn-action-group" style="display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; white-space: nowrap;">
-                    <button type="button" data-uid="${escapeAttr(u.id)}" onclick="openMemberServicesModalById(this.getAttribute(&quot;data-uid&quot;))" style="background: #EBF5FF; border: 1px solid #BAE6FD; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 700; color: #0088FF; cursor: pointer; white-space: nowrap;">
-                      Dịch vụ &amp; Nâng hạng
+                <td class="col-actions" style="white-space: nowrap;">
+                  <div class="action-bar">
+                    <button type="button" class="icon-btn icon-btn--primary" title="Dịch vụ &amp; Nâng hạng" aria-label="Dịch vụ &amp; Nâng hạng" data-uid="${escapeAttr(u.id)}" onclick="openMemberServicesModalById(this.getAttribute(&quot;data-uid&quot;))">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                        <polyline points="2 17 12 22 22 17"></polyline>
+                        <polyline points="2 12 12 17 22 12"></polyline>
+                      </svg>
                     </button>
                     ${isStaff ? '' : `
-                      <button type="button" class="btn-icon edit" title="Chỉnh sửa thông tin hồ sơ" data-uid="${escapeAttr(u.id)}" onclick="openEditUserById(this.getAttribute(&quot;data-uid&quot;))">
-                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+                      <button type="button" class="icon-btn" title="Chỉnh sửa hội viên" aria-label="Chỉnh sửa hội viên" data-uid="${escapeAttr(u.id)}" onclick="openEditUserById(this.getAttribute(&quot;data-uid&quot;))">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                           <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
                         </svg>
                       </button>
-                      ${u.role !== 'admin' ? `
-                        <button type="button" class="btn-icon lock" title="${u.status === 'active' ? 'Tạm khóa thẻ' : 'Mở khóa thẻ'}" data-uid="${escapeAttr(u.id)}" onclick="toggleLockUser(this.getAttribute(&quot;data-uid&quot;))">
-                          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                      <button type="button" class="icon-btn ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể khóa tài khoản Quản trị viên Master' : (u.status === 'active' ? 'Khóa tài khoản hội viên' : 'Mở khóa tài khoản hội viên')}" aria-label="${isProtectedMaster ? 'Không thể khóa tài khoản Quản trị viên Master' : (u.status === 'active' ? 'Khóa tài khoản hội viên' : 'Mở khóa tài khoản hội viên')}" data-uid="${escapeAttr(u.id)}" ${isProtectedMaster ? '' : 'onclick="toggleLockUser(this.getAttribute(&quot;data-uid&quot;))"'}>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                      </button>
+                      ${isAdmin ? `
+                        <button type="button" class="icon-btn icon-btn--danger ${isProtectedMaster ? 'is-disabled' : ''}" ${isProtectedMaster ? 'disabled aria-disabled="true"' : ''} title="${isProtectedMaster ? 'Không thể xóa tài khoản Quản trị viên Master' : 'Xóa hội viên'}" aria-label="${isProtectedMaster ? 'Không thể xóa tài khoản Quản trị viên Master' : 'Xóa hội viên'}" ${isProtectedMaster ? '' : `onclick="deleteUserPrompt(&quot;${escapeAttr(u.id)}&quot;, &quot;${escapeAttr(u.fullName)}&quot;)"`}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
                           </svg>
                         </button>
-                        ${isAdmin ? `
-                          <button type="button" class="btn-icon delete" title="Xóa hồ sơ hội viên" onclick="deleteUserPrompt(&quot;${escapeAttr(u.id)}&quot;, &quot;${escapeAttr(u.fullName)}&quot;)">
-                            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-                              <polyline points="3 6 5 6 21 6"></polyline>
-                              <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
-                            </svg>
-                          </button>
-                        ` : ''}
                       ` : ''}
                     `}
                   </div>
@@ -812,11 +862,11 @@ function renderUserPage(users = [], branches = [], currentUser = null, extra = {
     </div>
   `;
 
+  // Đây là code để kết xuất trang Hội viên (/project/user) với tiêu đề rút gọn và không có mô tả phụ
+  // Cách code hoạt động: Truyền title 'Hội viên' vào renderLayout, lược bỏ subtitle
   return renderLayout({
-    title: 'Quản lý Hội viên',
+    title: 'Hội viên',
     activeNav: 'users',
-    breadcrumb: 'Hội viên & Dịch vụ tại quầy',
-    subtitle: 'Tra cứu hồ sơ, hạng thẻ đang hiệu lực, trừ lượt Add-on và tư vấn nâng hạng trực tiếp',
     content,
     modals: renderUserModals(branches),
     scripts: buildUserClientScripts({ users, contracts, packages, memberAddons }),

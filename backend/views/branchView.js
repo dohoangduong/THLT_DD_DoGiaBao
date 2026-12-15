@@ -405,8 +405,10 @@ function renderBranchPage(branches = [], notifications = [], currentUser = null)
     </script>
   `;
 
+  // Đây là code để kết xuất trang Chi nhánh & Thông báo (/project/branches) với tiêu đề rút gọn đồng bộ Sidebar
+  // Cách code hoạt động: Truyền title 'Chi nhánh & Thông báo' vào renderLayout
   return renderLayout({
-    title: 'Quản lý Chi nhánh & Thông báo',
+    title: 'Chi nhánh & Thông báo',
     activeNav: 'branches',
     breadcrumb: 'Chi nhánh & Thông báo',
     content: content,
