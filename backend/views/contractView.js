@@ -29,16 +29,17 @@ function escapeHtml(val) {
     .replace(/'/g, '&#39;');
 }
 
-// Đây là code để hiển thị các thẻ Modal của trang Hợp đồng (Đăng ký mô-đun 3 bước, Chỉnh sửa hợp đồng và Modal 2 Tab Nâng hạng / Mua & Trừ lượt Add-on)
-// Cách code hoạt động: Dùng Flexbox cột max-height 90vh với tiêu đề và chân Modal cố định, phần nội dung cuộn độc lập để toàn bộ bảng tính 4 dòng luôn hiển thị trọn vẹn
+// Đây là code để hiển thị các thẻ Modal của trang Hợp đồng theo phong cách tối giản (chỉ lọc nhóm Hạng thẻ hội viên vào Gói chính đăng ký và bỏ tiêu đề BƯỚC 1/2/3 màu xanh)
+// Cách code hoạt động: Lọc mainPackages chỉ gồm category === 'MEMBERSHIP', phân khu bằng tiêu đề đơn sắc 01/02/03 kèm đường kẻ mảnh và định dạng số tiền dấu chấm ngăn nghìn
 function renderContractModals(users = [], packages = [], branches = []) {
-  const mainPackages = packages.filter((p) => p.isActive && (p.category === 'MEMBERSHIP' || p.category === 'COMBO' || p.category === 'PT'));
+  const membershipOnly = packages.filter((p) => p.isActive && p.category === 'MEMBERSHIP');
+  const mainPackages = membershipOnly.length > 0 ? membershipOnly : packages.filter((p) => p.isActive);
   const bundleOptionalPackages = packages.filter((p) => p.isActive && (p.category === 'ADDON' || p.category === 'PT'));
 
   return `
     <!-- Modal Đăng ký Mới / Chỉnh sửa Hợp đồng -->
     <div id="contractModal" class="modal-overlay" onclick="if(event.target === this) closeContractModal()">
-      <div class="modal-card" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 14px;">
+      <div class="modal-card" style="max-width: 780px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 12px;">
         <div class="modal-header" style="flex-shrink: 0; border-bottom: 1px solid #E2E8F0; background: #FFFFFF;">
           <h3 id="contractModalTitle" style="margin: 0; font-size: 16px; font-weight: 700; color: #0F172A;">Tạo hợp đồng mới</h3>
           <button type="button" class="modal-close-btn" onclick="closeContractModal()">&times;</button>
@@ -58,7 +59,10 @@ function renderContractModals(users = [], packages = [], branches = []) {
             <input type="hidden" id="contractIdField" value="">
             <input type="hidden" id="contractType" value="membership">
 
-            <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin-bottom: 8px; text-transform: uppercase;">Bước 1: Chọn Hội viên &amp; Chi nhánh</div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #0F172A; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid #E2E8F0;">
+              <span style="color: #94A3B8; font-variant-numeric: tabular-nums;">01</span>
+              <span>Hội viên &amp; Chi nhánh</span>
+            </div>
             <div class="form-grid-3">
               <div class="form-group">
                 <label class="form-label">Mã hợp đồng<span class="req">*</span></label>
@@ -79,16 +83,20 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin: 6px 0 8px; text-transform: uppercase;">Bước 2: Chọn 1 Gói chính &amp; Thời hạn</div>
+            <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #0F172A; padding-bottom: 6px; margin: 12px 0 10px; border-bottom: 1px solid #E2E8F0;">
+              <span style="color: #94A3B8; font-variant-numeric: tabular-nums;">02</span>
+              <span>Gói đăng ký &amp; Thanh toán</span>
+            </div>
             <div class="form-grid-2">
               <div class="form-group">
                 <label class="form-label">Gói chính đăng ký<span class="req">*</span></label>
                 <select id="contractPackageSelect" class="form-select" required onchange="onContractPackageChange()">
                   ${mainPackages.map((p) => {
                     const days = p.durationDays || (p.sessionCount ? 90 : 30);
-                    return `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-type="${escapeHtml(p.type)}" data-category="${escapeHtml(p.category)}" data-days="${days}">${escapeHtml(p.name)} (${escapeHtml(p.categoryLabel)}) - ${formatCurrency(p.price)}</option>`;
+                    return `<option value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-type="${escapeHtml(p.type)}" data-category="${escapeHtml(p.category)}" data-tier="${Number(p.tierLevel || 0)}" data-days="${days}">${escapeHtml(p.name)} — ${formatCurrency(p.price)}</option>`;
                   }).join('')}
                 </select>
+                <div id="contractPkgFallbackNote" style="display: none; font-size: 11.5px; color: #64748B; margin-top: 4px; line-height: 1.35;"></div>
               </div>
               <div class="form-group">
                 <label class="form-label">Hình thức thanh toán tại quầy</label>
@@ -102,11 +110,11 @@ function renderContractModals(users = [], packages = [], branches = []) {
             <div class="form-grid-3">
               <div class="form-group">
                 <label class="form-label">Giá trị gói chính (VNĐ)<span class="req">*</span></label>
-                <input type="number" id="contractPrice" class="form-input" min="0" required oninput="onContractFinanceChange()">
+                <input type="text" inputmode="numeric" id="contractPrice" class="form-input" style="font-variant-numeric: tabular-nums;" required oninput="formatContractMoneyInput(this); onContractFinanceChange()">
               </div>
               <div class="form-group">
                 <label class="form-label">Thanh toán gói chính (VNĐ)</label>
-                <input type="number" id="contractPaid" class="form-input" min="0" value="0" oninput="onContractFinanceChange()">
+                <input type="text" inputmode="numeric" id="contractPaid" class="form-input" style="font-variant-numeric: tabular-nums;" value="0" oninput="formatContractMoneyInput(this); onContractFinanceChange()">
               </div>
               <div class="form-group">
                 <label class="form-label">Trạng thái HĐ</label>
@@ -118,9 +126,9 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <div id="contractDebtHint" style="display: none; margin: -4px 0 12px; padding: 7px 12px; border-radius: 8px; font-size: 12px; font-weight: 600; align-items: center; gap: 6px;">
+            <div id="contractDebtHint" style="display: none; margin: -4px 0 12px; padding: 7px 12px; border-radius: 6px; font-size: 12px; font-weight: 500; align-items: center; gap: 6px;">
               <span id="contractDebtDot" style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0;"></span>
-              <span id="contractDebtText">Số tiền còn nợ: 0 ₫</span>
+              <span id="contractDebtText">Số tiền còn nợ: 0 đ</span>
             </div>
 
             <div class="form-grid-2">
@@ -134,29 +142,31 @@ function renderContractModals(users = [], packages = [], branches = []) {
               </div>
             </div>
 
-            <!-- Bước 3: Tùy chọn bán kèm PT / Dịch vụ đi kèm (chỉ hiển thị khi tạo mới) -->
-            <div id="modularBundleSection" style="margin-top: 6px; border: 1px solid #E2E8F0; border-radius: 10px; padding: 12px 14px; background: #F8FAFC;">
-              <div style="font-size: 12.5px; font-weight: 700; color: #0088FF; margin-bottom: 8px; text-transform: uppercase;">Bước 3 (Tùy chọn): Tích chọn Gói PT &amp; Dịch vụ đi kèm</div>
+            <div id="modularBundleSection" style="margin-top: 10px; border: 1px solid #E2E8F0; border-radius: 8px; padding: 12px 14px; background: #F8FAFC;">
+              <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #0F172A; padding-bottom: 6px; margin-bottom: 10px; border-bottom: 1px solid #E2E8F0;">
+                <span style="color: #94A3B8; font-variant-numeric: tabular-nums;">03</span>
+                <span>PT &amp; Dịch vụ đi kèm</span>
+              </div>
               <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;" id="modularAddonChecklist">
                 ${bundleOptionalPackages.map((p) => `
-                  <label style="display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 8px; cursor: pointer; font-size: 12.5px;">
-                    <input type="checkbox" class="modular-addon-chk" value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-cat="${escapeHtml(p.category)}" onchange="recalculateModularSummary()" style="margin-top: 2px; width: 15px; height: 15px; accent-color: #0088FF; flex-shrink: 0;">
+                  <label style="display: flex; align-items: flex-start; gap: 8px; padding: 7px 10px; background: #FFFFFF; border: 1px solid #E2E8F0; border-radius: 6px; cursor: pointer; font-size: 12.5px;">
+                    <input type="checkbox" class="modular-addon-chk" value="${escapeHtml(p.id)}" data-name="${escapeHtml(p.name)}" data-price="${Number(p.price || 0)}" data-cat="${escapeHtml(p.category)}" onchange="recalculateModularSummary()" style="margin-top: 2px; width: 14px; height: 14px; accent-color: #0F172A; flex-shrink: 0;">
                     <span style="flex: 1; min-width: 0;">
-                      <span style="display: block; font-weight: 700; color: #0F172A;">${escapeHtml(p.name)}</span>
-                      <span style="display: block; font-size: 11.5px; color: #64748B;">${escapeHtml(p.categoryLabel)} &bull; <b style="color: #0088FF; font-variant-numeric: tabular-nums;">${formatCurrency(p.price)}</b></span>
+                      <span style="display: block; font-weight: 600; color: #0F172A;">${escapeHtml(p.name)}</span>
+                      <span style="display: block; font-size: 11.5px; color: #64748B;">${escapeHtml(p.categoryLabel)} &middot; <b style="color: #334155; font-weight: 600; font-variant-numeric: tabular-nums;">${formatCurrency(p.price)}</b></span>
                     </span>
                   </label>
                 `).join('')}
               </div>
 
-              <div id="modularPriceSummary" style="margin-top: 12px; padding-top: 10px; border-top: 1px dashed #CBD5E1; font-size: 13px; color: #0F172A;"></div>
+              <div id="modularPriceSummary" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #E2E8F0; font-size: 12.5px; color: #0F172A;"></div>
             </div>
           </form>
         </div>
 
-        <div class="modal-footer" style="flex-shrink: 0; padding: 12px 22px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 10px;">
-          <button type="button" class="btn-secondary" onclick="closeContractModal()">Đóng cửa sổ</button>
-          <button type="submit" form="contractForm" class="btn-primary" id="contractSubmitBtn">Kích hoạt &amp; Ghi nhận Sổ quỹ</button>
+        <div class="modal-footer" style="flex-shrink: 0; padding: 12px 22px; background: #FFFFFF; border-top: 1px solid #E2E8F0; display: flex; justify-content: flex-end; gap: 8px;">
+          <button type="button" class="btn-secondary" style="border-radius: 6px;" onclick="closeContractModal()">Đóng</button>
+          <button type="submit" form="contractForm" class="btn-primary" id="contractSubmitBtn" style="border-radius: 6px; box-shadow: none;">Kích hoạt hợp đồng</button>
         </div>
       </div>
     </div>
@@ -436,13 +446,32 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
         }
         window.onContractMemberChange = onContractMemberChange;
 
+        // Đây là code để định dạng số tiền có dấu chấm ngăn nghìn (12.800.000) trong ô nhập form Hợp đồng và phân giải lại thành số nguyên khi gửi MySQL
+        // Cách code hoạt động: parseMoneyField lọc bỏ ký tự không phải số, formatContractMoneyInput tự động chèn dấu chấm nghìn bằng Intl.NumberFormat vi-VN khi người dùng gõ
+        function parseMoneyField(val) {
+          const digits = String(val == null ? '' : val).replace(/[^\d]/g, '');
+          return digits === '' ? 0 : Number(digits);
+        }
+
+        function formatMoneyInputVal(num) {
+          const n = Math.max(0, Math.round(Number(num) || 0));
+          return new Intl.NumberFormat('vi-VN').format(n);
+        }
+
+        function formatContractMoneyInput(el) {
+          if (!el) return;
+          const rawDigits = String(el.value || '').replace(/[^\d]/g, '');
+          el.value = rawDigits === '' ? '' : formatMoneyInputVal(Number(rawDigits));
+        }
+        window.formatContractMoneyInput = formatContractMoneyInput;
+
         function recalculateModularSummary() {
           const sumEl = document.getElementById('modularPriceSummary');
           if (!sumEl) return;
           const pkgSel = document.getElementById('contractPackageSelect');
           const opt = pkgSel && pkgSel.options[pkgSel.selectedIndex];
           const mainName = opt ? opt.getAttribute('data-name') : 'Gói chính';
-          const mainPaid = Number(document.getElementById('contractPaid')?.value || 0);
+          const mainPaid = parseMoneyField(document.getElementById('contractPaid')?.value);
           const chks = Array.from(document.querySelectorAll('.modular-addon-chk:checked'));
           let addonSum = 0;
           const addonLines = chks.map((c) => {
@@ -454,7 +483,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           sumEl.innerHTML = '' +
             '<div style="display: flex; justify-content: space-between; color: #334155;"><span>Thu gói chính (' + esc(mainName) + '):</span><span style="font-variant-numeric: tabular-nums; font-weight: 600;">' + esc(fmtVnd(mainPaid)) + '</span></div>' +
             addonLines +
-            '<div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 14.5px; font-weight: 800; color: #0088FF;">' +
+            '<div style="display: flex; justify-content: space-between; margin-top: 8px; padding-top: 8px; border-top: 1px solid #E2E8F0; font-size: 13.5px; font-weight: 700; color: #0F172A;">' +
               '<span>Tổng thực thu hôm nay (Đồng bộ Sổ quỹ):</span>' +
               '<span style="font-variant-numeric: tabular-nums;">' + esc(fmtVnd(grandPayNow)) + '</span>' +
             '</div>';
@@ -465,11 +494,11 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const sel = document.getElementById('contractPackageSelect');
           const opt = sel && sel.options[sel.selectedIndex];
           if (!opt) return;
-          const price = opt.getAttribute('data-price') || '0';
+          const price = Number(opt.getAttribute('data-price') || 0);
           const type = opt.getAttribute('data-type') || 'membership';
           const days = Number(opt.getAttribute('data-days')) || 30;
-          document.getElementById('contractPrice').value = price;
-          document.getElementById('contractPaid').value = price;
+          document.getElementById('contractPrice').value = formatMoneyInputVal(price);
+          document.getElementById('contractPaid').value = formatMoneyInputVal(price);
           document.getElementById('contractType').value = type;
           const startDate = document.getElementById('contractStartDate').value || getTodayDateStr();
           document.getElementById('contractEndDate').value = calculateEndDateStr(startDate, days);
@@ -492,8 +521,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
         function onContractFinanceChange() {
           hideContractError();
-          const price = Number(document.getElementById('contractPrice').value) || 0;
-          const paid = Number(document.getElementById('contractPaid').value) || 0;
+          const price = parseMoneyField(document.getElementById('contractPrice').value);
+          const paid = parseMoneyField(document.getElementById('contractPaid').value);
           const statusSel = document.getElementById('contractStatus');
           const debtHint = document.getElementById('contractDebtHint');
           const debtText = document.getElementById('contractDebtText');
@@ -533,8 +562,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
         window.onContractFinanceChange = onContractFinanceChange;
 
         function onContractStatusChange() {
-          const price = Number(document.getElementById('contractPrice').value) || 0;
-          const paid = Number(document.getElementById('contractPaid').value) || 0;
+          const price = parseMoneyField(document.getElementById('contractPrice').value);
+          const paid = parseMoneyField(document.getElementById('contractPaid').value);
           const statusSel = document.getElementById('contractStatus');
           if (statusSel.value === 'ACTIVE' && paid < price) {
             statusSel.value = 'PENDING_PAYMENT';
@@ -573,6 +602,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
 
         function openAddContractModal() {
           hideContractError();
+          const noteEl = document.getElementById('contractPkgFallbackNote');
+          if (noteEl) { noteEl.style.display = 'none'; noteEl.innerText = ''; }
           document.getElementById('contractModalTitle').innerText = 'Tạo hợp đồng mới';
           document.getElementById('contractIdField').value = '';
           document.getElementById('contractCode').value = 'WTKM-' + String(Date.now()).slice(-8);
@@ -582,7 +613,7 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           document.getElementById('contractStartDate').value = getTodayDateStr();
           onContractPackageChange();
           applyRolePermissionsToContractForm();
-          document.getElementById('contractSubmitBtn').innerText = 'Kích hoạt & Ghi nhận Sổ quỹ';
+          document.getElementById('contractSubmitBtn').innerText = 'Kích hoạt hợp đồng';
           openModal('contractModal');
         }
         window.openAddContractModal = openAddContractModal;
@@ -591,6 +622,8 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const c = CT_STATE.contracts.find((item) => item.id === id);
           if (!c) return;
           hideContractError();
+          const noteEl = document.getElementById('contractPkgFallbackNote');
+          if (noteEl) { noteEl.style.display = 'none'; noteEl.innerText = ''; }
           document.getElementById('contractModalTitle').innerText = 'Cập nhật / Gia hạn hợp đồng ' + c.code;
           document.getElementById('contractIdField').value = c.id;
           document.getElementById('contractCode').value = c.code;
@@ -598,11 +631,21 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           document.getElementById('contractMemberName').value = c.memberName;
           const pkgSel = document.getElementById('contractPackageSelect');
           if (pkgSel && c.packageId) {
+            if (!Array.from(pkgSel.options).some((o) => o.value === c.packageId)) {
+              const legacyOpt = document.createElement('option');
+              legacyOpt.value = c.packageId;
+              legacyOpt.text = (c.packageName || 'Gói cũ') + ' — ' + fmtVnd(c.price);
+              legacyOpt.setAttribute('data-name', c.packageName || 'Gói cũ');
+              legacyOpt.setAttribute('data-price', String(Number(c.price || 0)));
+              legacyOpt.setAttribute('data-type', c.type || 'membership');
+              legacyOpt.setAttribute('data-days', String(Number(c.totalDays || 30)));
+              pkgSel.appendChild(legacyOpt);
+            }
             pkgSel.value = c.packageId;
           }
           document.getElementById('contractType').value = c.type;
-          document.getElementById('contractPrice').value = c.price;
-          document.getElementById('contractPaid').value = c.paidAmount;
+          document.getElementById('contractPrice').value = formatMoneyInputVal(c.price);
+          document.getElementById('contractPaid').value = formatMoneyInputVal(c.paidAmount);
           document.getElementById('contractStartDate').value = c.startDate;
           document.getElementById('contractEndDate').value = c.endDate;
           document.getElementById('contractStatus').value = String(c.status || 'ACTIVE').toUpperCase();
@@ -633,8 +676,9 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const packageId = pkgSel ? pkgSel.value : '';
           const packageName = (pkgOpt && pkgOpt.getAttribute('data-name')) || '';
           const type = document.getElementById('contractType').value;
-          const price = document.getElementById('contractPrice').value;
-          const paidAmount = document.getElementById('contractPaid').value;
+          const rawPriceStr = document.getElementById('contractPrice').value.trim();
+          const numPrice = parseMoneyField(rawPriceStr);
+          const numPaid = parseMoneyField(document.getElementById('contractPaid').value);
           const startDate = document.getElementById('contractStartDate').value.trim();
           const endDate = document.getElementById('contractEndDate').value.trim();
           const status = document.getElementById('contractStatus').value;
@@ -642,12 +686,10 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           const paymentMethod = document.getElementById('contractPaymentMethod').value;
           const addonPackageIds = id ? [] : Array.from(document.querySelectorAll('.modular-addon-chk:checked')).map((c) => c.value);
 
-          if (!code || !memberId || !packageName || price === '') {
+          if (!code || !memberId || !packageName || rawPriceStr === '') {
             showContractError('Vui lòng nhập đầy đủ các trường thông tin bắt buộc (*)');
             return;
           }
-          const numPrice = Number(price);
-          const numPaid = Number(paidAmount) || 0;
           if (isNaN(numPrice) || numPrice < 0 || isNaN(numPaid) || numPaid < 0) {
             showContractError('Số tiền không hợp lệ, vui lòng kiểm tra lại');
             return;
@@ -1074,6 +1116,43 @@ function buildContractClientScripts({ contracts = [], packages = [], memberAddon
           }
         }
         window.useOneCreditInModal = useOneCreditInModal;
+
+        // Đây là code để nhận tham số từ modal Quyền lợi thẻ thành viên (/project/contracts?action=create&tier=...&months=...) và mở sẵn form tạo hợp đồng đúng gói
+        // Cách code hoạt động: Đọc query action/tier/months, mở modal tạo hợp đồng, chọn gói MEMBERSHIP cùng hạng thẻ có kỳ hạn gần nhất và báo toast tiếng Việt nếu không có gói khớp đúng kỳ hạn, sau đó xóa query khỏi thanh địa chỉ
+        try {
+          const qs = new URLSearchParams(window.location.search);
+          if (qs.get('action') === 'create') {
+            const slugMap = { standard: 1, lady: 2, vip: 3, private: 4 };
+            const wantTier = slugMap[qs.get('tier')] || 0;
+            const wantMonths = Number(qs.get('months')) || 0;
+            openAddContractModal();
+            const selPkg = document.getElementById('contractPackageSelect');
+            if (selPkg && wantTier) {
+              const targetDays = wantMonths === 12 ? 365 : wantMonths * 30;
+              const tierOpts = Array.from(selPkg.options).filter((o) => o.getAttribute('data-category') === 'MEMBERSHIP' && Number(o.getAttribute('data-tier')) === wantTier);
+              if (tierOpts.length === 0) {
+                showToast('Không tìm thấy gói thuộc hạng thẻ này trong hệ thống. Vui lòng chọn gói gần nhất.', 'error');
+              } else {
+                tierOpts.sort((x, y) => Math.abs(Number(x.getAttribute('data-days')) - targetDays) - Math.abs(Number(y.getAttribute('data-days')) - targetDays));
+                const best = tierOpts[0];
+                selPkg.value = best.value;
+                onContractPackageChange();
+                if (wantMonths && Math.abs(Number(best.getAttribute('data-days')) - targetDays) > 10) {
+                  const noteEl = document.getElementById('contractPkgFallbackNote');
+                  const fallbackMsg = 'Kỳ hạn ' + wantMonths + ' tháng chưa mở bán sẵn, đã chọn gói gần nhất cùng hạng thẻ: ' + best.getAttribute('data-name') + '.';
+                  if (noteEl) {
+                    noteEl.innerText = fallbackMsg;
+                    noteEl.style.display = 'block';
+                  }
+                  showToast(fallbackMsg, 'error');
+                }
+              }
+            }
+            window.history.replaceState(null, '', '/project/contracts');
+          }
+        } catch (qsErr) {
+          console.warn('Không thể áp dụng tham số tạo hợp đồng:', qsErr);
+        }
 
         renderContractRows();
       })();
