@@ -1,73 +1,73 @@
-# Hướng dẫn Hệ thống Backend Gays Station (`/project` & `/api`)
+# Gays Station Backend Guide (`/project` & `/api`)
 
-Hệ thống **Web Quản trị (Admin CMS)** và **RESTful JSON API** dùng **Node.js + Express** (cổng `3000`), kết nối trực tiếp cơ sở dữ liệu **MySQL XAMPP** (`gays_station_db`).
+The **Admin CMS** and **RESTful JSON API** are powered by **Node.js + Express** (port `3000`), connected directly to **MySQL XAMPP** (`gays_station_db`).
 
 ---
 
-## 1. Cấu hình Kết nối MySQL & Khởi chạy
+## 1. MySQL Configuration & Startup
 
 - **Host / Port:** `127.0.0.1:3306`
-- **User / Password:** `root` / *(rỗng)*
+- **User / Password:** `root` / *(empty)*
 - **Database:** `gays_station_db`
-- **File khởi tạo & nạp mẫu tự động:** [backend/database/init_mysql.sql](../backend/database/init_mysql.sql), [backend/database/seed_mysql.js](../backend/database/seed_mysql.js), [backend/database/schema.sql](../backend/database/schema.sql)
-- **Cấu hình CORS ([backend/server.js](../backend/server.js)):** Cho phép `http://localhost:8081`, `http://127.0.0.1:8081`, `http://localhost:3000`, `http://127.0.0.1:3000` và dải IP mạng nội bộ LAN gọi API kèm `credentials: true` và `Authorization: Bearer <token>`.
+- **Auto-initialization & seed scripts:** [backend/database/init_mysql.sql](../backend/database/init_mysql.sql), [backend/database/seed_mysql.js](../backend/database/seed_mysql.js), [backend/database/schema.sql](../backend/database/schema.sql)
+- **CORS configuration ([backend/server.js](../backend/server.js)):** Allows `http://localhost:8081`, `http://127.0.0.1:8081`, `http://localhost:3000`, `http://127.0.0.1:3000`, and local LAN IP ranges with `credentials: true` and `Authorization: Bearer <token>`.
 
-Chạy từ thư mục gốc `THLT_DD/`:
+Run from the root directory `THLT_DD/`:
 
 ```bash
 npm run dev
 ```
 
-- **Web Quản trị Admin CMS:** `http://localhost:3000/project` (hoặc `/admin`)
+- **Admin CMS:** `http://localhost:3000/project` (or `/admin`)
 - **RESTful JSON API:** `http://localhost:3000/api`
-- **App Hội viên Expo Web (cổng riêng):** `npm run web` tại `http://localhost:8081/login`
+- **Member App on Expo Web (separate port):** `npm run web` at `http://localhost:8081/login`
 
 ---
 
-## 2. Danh sách Tài khoản Kiểm thử (RBAC & Hội viên)
+## 2. Test Accounts (RBAC & Members)
 
-### 2.1. Tài khoản Quản trị & Nhân viên (`/project/login`)
+### 2.1. Admin & Staff Accounts (`/project/login`)
 
-| Mã chọn nhanh | Tên đăng nhập | Mật khẩu | Vai trò | Phạm vi quyền hạn |
+| Quick Select | Username | Password | Role | Permission Scope |
 |---|---|---|---|---|
-| `1` | `casang` | `1` | Nhân viên Ca Sáng | Xem gói tập/lịch lớp; quản lý Hội viên, Hợp đồng, Đặt lịch, Giao ca |
-| `2` | `cachieu` | `1` | Nhân viên Ca Chiều | Tương tự ca trực chiều |
-| `3` | `catoi` | `1` | Nhân viên Ca Tối | Tương tự ca trực tối |
-| `4` | `quanly` | `1` | Quản lý Chi nhánh | Toàn quyền chi nhánh (trừ Chương trình Ưu đãi & xóa vĩnh viễn hợp đồng) |
-| `5` | `admin` | `1` | Toàn quyền (`SUPER_ADMIN`) | Toàn quyền toàn hệ thống, quản lý Ưu đãi, Chi nhánh & xóa dữ liệu |
+| `1` | `casang` | `1` | Morning Shift Staff | View packages/classes; manage Members, Contracts, Bookings, and Shift Handover |
+| `2` | `cachieu` | `1` | Afternoon Shift Staff | Same scope for afternoon shift |
+| `3` | `catoi` | `1` | Evening Shift Staff | Same scope for evening shift |
+| `4` | `quanly` | `1` | Branch Manager | Full branch management (excluding Vouchers & permanent contract deletion) |
+| `5` | `admin` | `1` | Super Admin (`SUPER_ADMIN`) | Full system access, including Vouchers, Branches & record deletion |
 
-### 2.2. Tài khoản Hội viên App (`http://localhost:8081/login`)
+### 2.2. Member App Accounts (`http://localhost:8081/login`)
 
-| Đối tượng | SĐT / Email đăng nhập | Mật khẩu | Trạng thái trong `gays_station_db` |
+| Member | Phone / Email Login | Password | Status in `gays_station_db` |
 |---|---|---|---|
-| **NGUYỄN NGỌC LIÊN** (Hội viên chính) | `0355670212` / `0889555569` / `nguyenngoclien@gmail.com` | `123456` | `active`, `has_app_account = 1`, gói `Standard 6 tháng` + Add-on Whey 15 ly |
-| Các hội viên mẫu khác | `0901234567`, `0912345678`, `0987654321`, `0934567890`, `0933445566`, `0944556677`, `0955667788` | `123456` | `active`, `has_app_account = 1` |
-| **Đặng Thu Thảo** / **Vũ Minh Tuấn** | `0966778899` / `0978901234` | `123456` | `blocked` (Tạm khóa — dùng kiểm thử chặn đăng nhập HTTP `403`) |
+| **NGUYỄN NGỌC LIÊN** (Primary Member) | `0355670212` / `0889555569` / `nguyenngoclien@gmail.com` | `123456` | `active`, `has_app_account = 1`, `Standard 6 tháng` + Add-on Whey 15 servings |
+| Other sample members | `0901234567`, `0912345678`, `0987654321`, `0934567890`, `0933445566`, `0944556677`, `0955667788` | `123456` | `active`, `has_app_account = 1` |
+| **Đặng Thu Thảo** / **Vũ Minh Tuấn** | `0966778899` / `0978901234` | `123456` | `blocked` (Suspended — used to test HTTP `403` login restriction) |
 
 ---
 
-## 3. Các tuyến đường Web Quản trị (`/project/*`)
+## 3. Admin CMS Routes (`/project/*`)
 
-| Tuyến đường | Màn hình | Chức năng chính |
+| Route | Screen | Key Features |
 |---|---|---|
-| `GET /project` | **Dashboard Tổng quan** | 4 thẻ KPI, biểu đồ Highcharts 3D, hoạt động gần đây, lọc theo ca trực |
-| `GET /project/user` | **Quản lý Hội viên** | Tạo hồ sơ tại quầy, lọc trạng thái/kích hoạt App, khóa/mở khóa, cập nhật & xóa |
-| `GET /project/packages` | **Quản lý Gói tập & Add-on** | Danh mục 4 nhóm (`MEMBERSHIP`, `PT`, `ADDON`, `COMBO`), đặc quyền `perks_json`, bật/tắt & sửa giá |
-| `GET /project/contracts` | **Quản lý Hợp đồng & Công nợ** | Tạo hợp đồng, thu công nợ, nâng hạng thẻ (Upgrade), cấp & trừ lượt dịch vụ Add-on |
-| `GET /project/classes` | **Lịch lớp & Đặt lịch** | Lưới lịch kéo thả/thay đổi giờ học, sửa/xóa buổi học & lớp học, đồng bộ MySQL |
-| `GET /project/vouchers` | **Chương trình Ưu đãi** | Tạo/sửa/xóa mã giảm giá `%` hoặc tiền mặt, kiểm soát lượt dùng |
-| `GET /project/branches` | **Chi nhánh & Thông báo** | Quản lý chi nhánh và phát thông báo tới App Hội viên |
-| `GET /project/handover` | **Giao ca & Sổ quỹ** | Minh bạch thu/chi theo ca, chốt ca & in biên bản A4 font Times New Roman kèm logo watermark |
+| `GET /project` | **Overview** | 4 KPI cards, 3D Highcharts, recent activity, and shift-based revenue filter |
+| `GET /project/user` | **Members** | Front-desk member registration, status/App activation filters, lock/unlock, edit & delete |
+| `GET /project/packages` | **Packages & Services** | 4 product categories (`MEMBERSHIP`, `PT`, `ADDON`, `COMBO`), `perks_json` config, toggle & pricing |
+| `GET /project/contracts` | **Contracts & Debt** | Create contracts, collect debt, tier upgrades, assign & deduct Add-on credits |
+| `GET /project/classes` | **Classes & Instructors** | Drag-and-drop weekly schedule grid, session/class editing, MySQL sync |
+| `GET /project/vouchers` | **Vouchers** | Create/edit/delete percentage or fixed-amount promo codes and usage limits |
+| `GET /project/branches` | **Branches & Notices** | Manage club branches and broadcast notifications to the Member App |
+| `GET /project/handover` | **Shift Handover & Cashbook** | Shift cashbook reconciliation, handover submission & A4 Times New Roman print report with logo watermark |
 
 ---
 
-## 4. Nhóm RESTful JSON API chính (`/api/*`)
+## 4. Main RESTful JSON API Groups (`/api/*`)
 
-| Nhóm chức năng | Phương thức & Endpoint | Mô tả |
+| Feature Group | Methods & Endpoints | Description |
 |---|---|---|
-| **Xác thực Quản trị** | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Đăng nhập/xuất quản trị và kiểm tra phiên `staff_accounts` |
-| **Xác thực Hội viên (App 8081)** | `POST /api/user/login` (alias `/api/member/login`, `/api/auth/member-login`), `POST /api/user/register`, `POST /api/member/logout` | Đăng nhập bằng SĐT chính/phụ hoặc Email (hỗ trợ `bcryptjs` & `scrypt`), kích hoạt tài khoản App theo chi nhánh + SĐT |
-| **Đồng bộ App Hội viên** | `GET /api/member/bootstrap`, `PUT /api/member/profile`, `POST /api/member/change-password`, `POST /api/member/orders`, `POST /api/member/contracts/:id/pay-debt`, `POST /api/member/classes/:id/enroll`, `POST /api/member/bookings`, `POST /api/member/checkins`, `POST /api/member/notifications/read-all` | Đồng bộ 2 chiều hồ sơ, hợp đồng, nâng hạng, Add-on, lịch lớp, lịch hẹn & điểm danh từ MySQL |
-| **Quản trị Hội viên** | `GET /api/users`, `GET /api/users/:id`, `POST /api/users`, `PUT /api/users/:id`, `POST /api/users/:id/toggle-lock`, `DELETE /api/users/:id` | CRUD hội viên tại quầy |
-| **Gói tập, Hợp đồng & Add-on** | `GET/POST/PUT/DELETE /api/packages`, `GET/POST/PUT/DELETE /api/contracts`, `POST /api/contracts/:id/upgrade`, `POST /api/contracts/:id/pay-debt`, `GET/POST /api/member-addons`, `POST /api/member-addons/:id/use` | Quản lý gói tập, nâng hạng thẻ & trừ lượt dịch vụ Add-on |
-| **Lớp học, Lịch hẹn, Ưu đãi, Chi nhánh, Giao ca** | `/api/classes*`, `/api/bookings*`, `/api/vouchers*`, `/api/branches*`, `/api/notifications*`, `/api/handovers*`, `GET /api/dashboard` | Toàn bộ thao tác nghiệp vụ đồng bộ giao dịch MySQL |
+| **Admin Authentication** | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Staff login/logout and `staff_accounts` session verification |
+| **Member Authentication (App 8081)** | `POST /api/user/login` (aliases `/api/member/login`, `/api/auth/member-login`), `POST /api/user/register`, `POST /api/member/logout` | Login by primary/secondary phone or email (`bcryptjs` & `scrypt`), branch-scoped App account activation |
+| **Member App Sync** | `GET /api/member/bootstrap`, `PUT /api/member/profile`, `POST /api/member/change-password`, `POST /api/member/orders`, `POST /api/member/contracts/:id/pay-debt`, `POST /api/member/classes/:id/enroll`, `POST /api/member/bookings`, `POST /api/member/checkins`, `POST /api/member/notifications/read-all` | Bidirectional MySQL sync for profile, contracts, upgrades, Add-ons, class schedules, bookings & check-ins |
+| **Member Management** | `GET /api/users`, `GET /api/users/:id`, `POST /api/users`, `PUT /api/users/:id`, `POST /api/users/:id/toggle-lock`, `DELETE /api/users/:id` | Front-desk member CRUD |
+| **Packages, Contracts & Add-ons** | `GET/POST/PUT/DELETE /api/packages`, `GET/POST/PUT/DELETE /api/contracts`, `POST /api/contracts/:id/upgrade`, `POST /api/contracts/:id/pay-debt`, `GET/POST /api/member-addons`, `POST /api/member-addons/:id/use` | Package catalog, membership upgrades & Add-on credit deduction |
+| **Classes, Bookings, Vouchers, Branches, Handover** | `/api/classes*`, `/api/bookings*`, `/api/vouchers*`, `/api/branches*`, `/api/notifications*`, `/api/handovers*`, `GET /api/dashboard` | Transactional business operations synchronized with MySQL |

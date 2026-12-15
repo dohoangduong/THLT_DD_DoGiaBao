@@ -1,45 +1,45 @@
-# Quy trình Làm việc & Đồng bộ Git (`DOGIABAO` & `main`)
+# Git Workflow & Branch Sync (`DOGIABAO` & `main`)
 
-Tài liệu quy định chuẩn nhánh Git, quy tắc bảo toàn mã nguồn và vị trí lưu trữ tài liệu cho dự án **Gays Station (`THLT_DD`)**.
-
----
-
-## 1. Quy ước Nhánh Git
-
-- **`DOGIABAO`** *(nhánh làm việc chính)*: Mọi chỉnh sửa tính năng, tái cấu trúc, sửa lỗi và kiểm thử đều phải thực hiện và commit trước trên nhánh `DOGIABAO`.
-- **`main`** *(nhánh ổn định)*: Chỉ nhận mã nguồn đã kiểm thử đạt yêu cầu từ `DOGIABAO` thông qua `git merge DOGIABAO --no-ff`.
+This document defines the Git branching conventions, repository safety rules, and documentation placement standards for **Gays Station Fitness (`THLT_DD`)**.
 
 ---
 
-## 2. Quy trình Commit & Đồng bộ Chuẩn
+## 1. Branch Conventions
 
-Sau khi hoàn thành mỗi đầu việc và kiểm thử chạy ổn:
+- **`DOGIABAO`** *(primary working branch)*: All feature changes, refactoring, bug fixes, and verification must be committed on `DOGIABAO` first.
+- **`main`** *(stable branch)*: Only receives verified code from `DOGIABAO` via `git merge DOGIABAO --no-ff`.
+
+---
+
+## 2. Standard Commit & Sync Workflow
+
+After completing and verifying each task:
 
 ```powershell
-# 1. Đảm bảo đang đứng trên nhánh DOGIABAO
+# 1. Ensure you are on the DOGIABAO branch
 git checkout DOGIABAO
 git status
 
-# 2. Tạo commit tiến độ rõ ràng (không chứa node_modules/, .expo/, .env, *.log)
+# 2. Create a clear progress commit (excluding node_modules/, .expo/, .env, *.log)
 git add -A
-git commit -m "loai(pham-vi): mo ta ngan gon tien do"
+git commit -m "type(scope): concise description of changes"
 
-# 3. Đẩy nhánh DOGIABAO lên remote origin
+# 3. Push DOGIABAO to remote origin
 git push -u origin DOGIABAO
 
-# 4. Đồng bộ an toàn sang nhánh main
+# 4. Safely merge into main
 git checkout main
-git merge DOGIABAO --no-ff -m "chore(sync): dong bo tien do tu DOGIABAO sang main"
+git merge DOGIABAO --no-ff -m "chore(sync): merge progress from DOGIABAO into main"
 git push -u origin main
 
-# 5. Quay về nhánh làm việc chính DOGIABAO
+# 5. Switch back to the primary working branch DOGIABAO
 git checkout DOGIABAO
 ```
 
 ---
 
-## 3. Quy tắc An toàn Bắt buộc
+## 3. Mandatory Safety Rules
 
-1. **Tuyệt đối không** dùng `git push --force`, `git reset --hard` hoặc `git clean -fd` làm mất lịch sử hay ghi đè dữ liệu.
-2. Luôn giữ đầy đủ các mục loại trừ trong [`.gitignore`](../.gitignore): `node_modules/`, `.expo/`, `dist/`, `.env`, `*.log`, `.DS_Store`, `Thumbs.db`.
-3. **Quy tắc lưu tài liệu:** Chỉ giữ duy nhất file [`README.md`](../README.md) ngắn gọn tại thư mục gốc; toàn bộ tài liệu thiết kế, hướng dẫn API/CSDL, quy trình và báo cáo kiểm thử mới đều phải lưu gọn trong thư mục `docs/` theo định dạng `TEN_TAI_LIEU.md`.
+1. **Never** run `git push --force`, `git reset --hard`, or `git clean -fd` on shared branches in a way that discards history or overwrites work.
+2. Always keep exclusions intact in [`.gitignore`](../.gitignore): `node_modules/`, `.expo/`, `dist/`, `.env`, `*.log`, `.DS_Store`, `Thumbs.db`.
+3. **Documentation rule:** Keep only a concise [`README.md`](../README.md) in the root directory; store all design specs, API/database guides, workflows, and test reports inside `docs/` using `DOCUMENT_NAME.md`.

@@ -1,43 +1,43 @@
-# Sơ đồ Cấu trúc Thư mục Dự án Gays Station (`THLT_DD`)
+# Gays Station Project Directory Structure (`THLT_DD`)
 
-Tài liệu này mô tả vị trí các phân hệ mã nguồn, cấu hình và tài liệu trong dự án **Gays Station Fitness** để tra cứu nhanh khi phát triển và bảo trì.
+This document outlines the source modules, configuration files, and documentation in **Gays Station Fitness** for quick reference during development and maintenance.
 
-## Cây thư mục tổng quan
+## Directory Tree Overview
 
 ```text
 THLT_DD/
-├── backend/                     # Máy chủ Node.js + Express cổng 3000 (REST API /api/* & Web Quản trị /project/*)
-│   ├── config/                  # Cấu hình kết nối MySQL Pool & băm/kiểm tra mật khẩu bcryptjs/scrypt (mysql.js)
-│   ├── controllers/             # Bộ điều phối nghiệp vụ xác thực hội viên đăng nhập/đăng ký/đăng xuất (authController.js)
-│   ├── database/                # Script schema SQL, nạp dữ liệu mẫu & khởi tạo bảng (init_mysql.sql, seed_mysql.js, schema.sql)
-│   ├── public/                  # Tài nguyên tĩnh Web Quản trị: assets/images/ (logo), gym-live.mp4 & bản build member-app/
-│   ├── routes/                  # Định tuyến RESTful JSON API (api.js) và trang Web Quản trị (web.js)
-│   ├── scripts/                 # Script tự động build Expo Web từ frontend/ sang backend/public/member-app (sync_member_web.js)
-│   ├── utils/                   # Tầng truy vấn & giao dịch MySQL (db.js), phiên & phân quyền RBAC (auth.js), số liệu ca (shiftMetrics.js)
-│   ├── views/                   # Giao diện HTML quản trị (layout, login, dashboard, user, package, contract, class, handover, voucher, branch)
-│   ├── .env.example             # Mẫu biến môi trường kết nối MySQL & cổng máy chủ
-│   ├── package.json             # Khai báo thư viện Backend (express, mysql2, cors, bcryptjs, highcharts)
-│   └── server.js                # Điểm khởi chạy máy chủ Express cổng 3000 & cấu hình CORS
-├── docs/                        # Toàn bộ tài liệu dự án tập trung một nơi duy nhất
-│   ├── PROJECT_STRUCTURE.md     # Sơ đồ cây thư mục chuẩn & chức năng từng thành phần
-│   ├── BACKEND_GUIDE.md         # Hướng dẫn MySQL XAMPP, bảng route /project/*, API /api/* và tài khoản Demo/RBAC
-│   └── GIT_WORKFLOW.md          # Quy trình làm việc, đồng bộ 2 nhánh Git (DOGIABAO & main) và quy tắc lưu tài liệu
-├── frontend/                    # Ứng dụng Hội viên React Native / Expo Router cổng 8081
-│   ├── app/                     # Các màn hình App theo Expo Router (login, register, home, contract, workout, notifications, account...)
-│   ├── assets/                  # Icon ứng dụng, splash screen và logo thương hiệu (assets/images/Logo*.png)
-│   ├── components/              # Thành phần giao diện tái sử dụng (NavLogo, ScalePressable, ScreenTransitionWrapper)
-│   ├── context/                 # Quản lý trạng thái toàn cục, từ điển VI/EN & đồng bộ 2 chiều MySQL (AppContext.jsx, mockData.js)
-│   ├── services/                # Điểm cấu hình API_BASE_URL cổng 3000 duy nhất & hàm apiRequest (api.js)
-│   ├── utils/                   # Tiện ích điều hướng an toàn (navigation.js) & nén ảnh đại diện (imageCompressor.js)
-│   ├── App.js / index.js        # Điểm khởi chạy ứng dụng React Native / Expo
-│   ├── app.json                 # Cấu hình Expo (tên app, icon, favicon, plugin expo-router)
-│   ├── babel.config.js          # Cấu hình Babel preset cho Expo
-│   ├── global.css               # CSS toàn cục & Google Fonts cho nền tảng Web
-│   ├── metro.config.js          # Cấu hình Metro Bundler cổng 8081
-│   ├── package.json             # Khai báo thư viện Frontend (Expo SDK 57, React Native, Expo Router, NativeWind)
-│   └── tailwind.config.js       # Cấu hình Tailwind CSS quét class trong app/ và components/
-├── .gitignore                   # Loại trừ node_modules/, .expo/, dist/, .env, *.log, .DS_Store, Thumbs.db
-├── .npmrc                       # Thiết lập legacy-peer-deps=true khi cài đặt thư viện Expo
-├── package.json                 # Tập lệnh điều phối nhanh tại gốc (npm run dev, npm run web, npm run install:all)
-└── README.md                    # Trang giới thiệu tổng quan kho lưu trữ & liên kết nhanh tới docs/
+├── backend/                     # Node.js + Express server on port 3000 (REST API /api/* & Admin CMS /project/*)
+│   ├── config/                  # MySQL pool configuration & bcryptjs/scrypt password hashing (mysql.js)
+│   ├── controllers/             # Member authentication controllers for login/register/logout (authController.js)
+│   ├── database/                # SQL schema scripts, sample seed data & table initialization (init_mysql.sql, seed_mysql.js, schema.sql)
+│   ├── public/                  # Static assets for Admin CMS: assets/images/ (logos), gym-live.mp4 & member-app/ build
+│   ├── routes/                  # RESTful JSON API routes (api.js) and Admin CMS web routes (web.js)
+│   ├── scripts/                 # Script to export Expo Web from frontend/ into backend/public/member-app (sync_member_web.js)
+│   ├── utils/                   # MySQL query & transaction layer (db.js), session & RBAC (auth.js), shift metrics (shiftMetrics.js)
+│   ├── views/                   # Admin HTML views (layout, login, dashboard, user, package, contract, class, handover, voucher, branch)
+│   ├── .env.example             # Sample environment variables for MySQL connection & server port
+│   ├── package.json             # Backend dependencies (express, mysql2, cors, bcryptjs, highcharts)
+│   └── server.js                # Express server entry point on port 3000 & CORS configuration
+├── docs/                        # Centralized project documentation
+│   ├── PROJECT_STRUCTURE.md     # Standard directory tree & module responsibilities
+│   ├── BACKEND_GUIDE.md         # MySQL XAMPP setup, /project/* routes, /api/* endpoints & Demo/RBAC accounts
+│   └── GIT_WORKFLOW.md          # Branching workflow, DOGIABAO & main sync rules, and documentation conventions
+├── frontend/                    # React Native / Expo Router Member App on port 8081
+│   ├── app/                     # App screens using Expo Router (login, register, home, contract, workout, notifications, account...)
+│   ├── assets/                  # App icons, splash screen, and brand logos (assets/images/Logo*.png)
+│   ├── components/              # Reusable UI components (NavLogo, ScalePressable, ScreenTransitionWrapper)
+│   ├── context/                 # Global state, VI/EN dictionary & bidirectional MySQL sync (AppContext.jsx, mockData.js)
+│   ├── services/                # Centralized API_BASE_URL (port 3000) & apiRequest helper (api.js)
+│   ├── utils/                   # Safe navigation helpers (navigation.js) & avatar compression (imageCompressor.js)
+│   ├── App.js / index.js        # React Native / Expo entry point
+│   ├── app.json                 # Expo configuration (app name, icon, favicon, expo-router plugin)
+│   ├── babel.config.js          # Babel preset configuration for Expo
+│   ├── global.css               # Global CSS & Google Fonts for Web target
+│   ├── metro.config.js          # Metro Bundler configuration on port 8081
+│   ├── package.json             # Frontend dependencies (Expo SDK 57, React Native, Expo Router, NativeWind)
+│   └── tailwind.config.js       # Tailwind CSS configuration scanning app/ and components/
+├── .gitignore                   # Excludes node_modules/, .expo/, dist/, .env, *.log, .DS_Store, Thumbs.db
+├── .npmrc                       # Sets legacy-peer-deps=true for Expo dependency installation
+├── package.json                 # Root orchestration scripts (npm run dev, npm run web, npm run install:all)
+└── README.md                    # Repository overview & quick links to docs/
 ```
